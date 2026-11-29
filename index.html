@@ -2,29 +2,57 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060913" />
   <title>Нерівності Белла (CHSH) і кіт Шредінгера — 3D</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* =====================================================================
+       БАЗА (спільна для всіх макетів)
+       Макети перемикаються класами на <body>:
+         layout-desktop — широкий екран (ПК)
+         layout-side    — альбомна орієнтація / планшет / вузьке вікно
+                          (картки досліджувачів по боках)
+         layout-dock    — портретна орієнтація (телефон): картки внизу
+         compact        — додається до side і dock (компактні панелі)
+       Клас визначається скриптом на початку <body>.
+       ===================================================================== */
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; }
     body {
+      --pad: 12px;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
       overflow: hidden;
       background: #060913;
       font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       color: #e2e8f0;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      overscroll-behavior: none;
     }
     #canvas-container {
       position: fixed;
       inset: 0;
       z-index: 1;
+      touch-action: none;
     }
+    #canvas-container canvas { display: block; touch-action: none; }
 
-    /* Верхня панель CHSH і кнопка вибору мови */
+    button { font-family: inherit; }
+
+    /* ---------------------------------------------------------------------
+       Верхня панель: CHSH + мова
+       --------------------------------------------------------------------- */
     .top-bar {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: calc(var(--pad) + var(--sat));
+      left: calc(var(--pad) + var(--sal));
+      right: calc(var(--pad) + var(--sar));
       z-index: 20;
       display: flex;
       justify-content: space-between;
@@ -36,6 +64,7 @@
     .chsh-panel {
       pointer-events: auto;
       background: rgba(10, 15, 30, 0.86);
+      -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(99, 179, 237, 0.3);
       border-radius: 14px;
@@ -53,14 +82,12 @@
       gap: 10px;
       margin-bottom: 8px;
     }
-
     .chsh-title {
       font-size: 14px;
       font-weight: 700;
       color: #7dd3fc;
       letter-spacing: 0.3px;
     }
-
     .chsh-formula {
       font-family: 'Cambria Math', 'Times New Roman', serif;
       font-size: 14px;
@@ -70,6 +97,21 @@
       border-radius: 8px;
       border: 1px solid rgba(148, 163, 184, 0.2);
     }
+    .chsh-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 26px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chsh-toggle .chev { display: inline-block; transition: transform 0.2s; }
+    .chsh-panel:not(.collapsed) .chsh-toggle .chev { transform: rotate(180deg); }
 
     .s-value-row {
       display: flex;
@@ -78,20 +120,13 @@
       gap: 14px;
       margin-bottom: 8px;
     }
-
     .s-readout {
       font-size: 20px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       color: #38bdf8;
     }
-
-    .s-sigma {
-      font-size: 15px;
-      font-weight: 600;
-      color: #94a3b8;
-    }
-
+    .s-sigma { font-size: 15px; font-weight: 600; color: #94a3b8; }
     .s-status {
       font-size: 12px;
       font-weight: 700;
@@ -100,21 +135,9 @@
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
-    .status-quantum {
-      background: rgba(16, 185, 129, 0.2);
-      color: #34d399;
-      border: 1px solid rgba(52, 211, 153, 0.45);
-    }
-    .status-classical {
-      background: rgba(245, 158, 11, 0.2);
-      color: #fbbf24;
-      border: 1px solid rgba(251, 191, 36, 0.45);
-    }
-    .status-wait {
-      background: rgba(148, 163, 184, 0.2);
-      color: #cbd5e1;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-    }
+    .status-quantum { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .status-classical { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.45); }
+    .status-wait { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
 
     /* Шкала S від 0 до 3.0 */
     .scale-wrapper {
@@ -140,22 +163,23 @@
       border-right: 1px dashed #fff;
       transition: left 0.2s ease, width 0.2s ease;
     }
-    .scale-marker {
-      position: absolute;
-      top: 0; bottom: 0;
-      width: 2px;
-      z-index: 3;
-    }
+    .scale-marker { position: absolute; top: 0; bottom: 0; width: 2px; z-index: 3; }
     .marker-2 { left: 66.67%; background: #f59e0b; }
     .marker-tsirelson { left: 94.28%; background: #ec4899; }
     .scale-label {
       position: absolute;
-      top: 3px;
+      top: 50%;
+      transform: translateY(-50%);
       font-size: 10px;
       font-weight: 700;
+      line-height: 1;
       z-index: 4;
+      white-space: nowrap;
       text-shadow: 0 1px 3px #000;
     }
+    /* Підписи стоять ліворуч від своїх позначок — так вони не вилазять за край шкали */
+    .scale-label.lbl-2 { right: calc(100% - 66.67% + 5px); color: #fbbf24; }
+    .scale-label.lbl-ts { right: calc(100% - 94.28% + 5px); color: #f472b6; }
 
     .correlators-grid {
       display: grid;
@@ -171,18 +195,17 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       font-variant-numeric: tabular-nums;
     }
     .corr-box span:first-child { color: #94a3b8; font-weight: 600; }
     .corr-box span:last-child { color: #f8fafc; font-weight: 700; }
 
     /* Перемикач мови */
-    .lang-menu-container {
-      pointer-events: auto;
-      position: relative;
-    }
+    .lang-menu-container { pointer-events: auto; position: relative; z-index: 2; }
     .lang-btn {
       background: rgba(10, 15, 30, 0.88);
+      -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
       color: #f8fafc;
       border: 1px solid rgba(99, 179, 237, 0.4);
@@ -198,12 +221,13 @@
       transition: 0.2s;
     }
     .lang-btn:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
+    .lang-code { display: none; }
     .lang-dropdown {
       display: none;
       position: absolute;
       right: 0;
       top: calc(100% + 6px);
-      background: rgba(15, 23, 42, 0.96);
+      background: rgba(15, 23, 42, 0.97);
       border: 1px solid rgba(99, 179, 237, 0.35);
       border-radius: 12px;
       overflow: hidden;
@@ -217,23 +241,30 @@
       background: transparent;
       border: none;
       color: #e2e8f0;
-      padding: 10px 14px;
+      padding: 12px 14px;
       font-size: 13px;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 14px;
     }
     .lang-option:hover { background: rgba(56, 189, 248, 0.18); }
     .lang-option.active { color: #38bdf8; font-weight: 700; }
 
-    /* Картки спостерігачів (ліворуч Аліса, праворуч Боб) */
+    /* ---------------------------------------------------------------------
+       Картки дослідників
+       На ПК — окремі «плаваючі» картки ліворуч/праворуч (.observers-dock
+       не створює власного блоку), на телефоні — сітка внизу екрана.
+       --------------------------------------------------------------------- */
+    .observers-dock { display: contents; }
     .observer-card {
       position: fixed;
-      top: 170px;
+      top: var(--cards-top, 170px);
       width: 280px;
       z-index: 15;
       background: rgba(10, 15, 30, 0.86);
+      -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
       border-radius: 14px;
       padding: 12px 14px;
@@ -243,14 +274,8 @@
       gap: 9px;
       pointer-events: auto;
     }
-    .card-alice {
-      left: 12px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-    .card-bob {
-      right: 12px;
-      border: 1px solid rgba(244, 114, 182, 0.35);
-    }
+    .card-alice { left: calc(var(--pad) + var(--sal)); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .card-bob { right: calc(var(--pad) + var(--sar)); border: 1px solid rgba(244, 114, 182, 0.35); }
     .obs-header {
       display: flex;
       justify-content: space-between;
@@ -268,13 +293,10 @@
       background: rgba(30, 41, 59, 0.9);
       color: #cbd5e1;
       font-weight: 600;
+      white-space: nowrap;
     }
 
-    .question-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .question-list { display: flex; flex-direction: column; gap: 6px; }
     .q-item {
       padding: 7px 9px;
       border-radius: 8px;
@@ -283,22 +305,9 @@
       font-size: 12px;
       transition: 0.2s;
     }
-    .q-item.active-a {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.16);
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
-    }
-    .q-item.active-b {
-      border-color: #f472b6;
-      background: rgba(244, 114, 182, 0.16);
-      box-shadow: 0 0 12px rgba(244, 114, 182, 0.2);
-    }
-    .q-top {
-      display: flex;
-      justify-content: space-between;
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
+    .q-item.active-a { border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); box-shadow: 0 0 12px rgba(56, 189, 248, 0.2); }
+    .q-item.active-b { border-color: #f472b6; background: rgba(244, 114, 182, 0.16); box-shadow: 0 0 12px rgba(244, 114, 182, 0.2); }
+    .q-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 2px; }
     .q-desc { color: #94a3b8; font-size: 11px; }
 
     .last-result-box {
@@ -311,22 +320,11 @@
       border: 1px solid rgba(148, 163, 184, 0.2);
       font-size: 12px;
     }
-    .res-pill {
-      font-weight: 800;
-      font-size: 14px;
-      padding: 2px 9px;
-      border-radius: 6px;
-      font-variant-numeric: tabular-nums;
-    }
+    .res-pill { font-weight: 800; font-size: 14px; padding: 2px 9px; border-radius: 6px; font-variant-numeric: tabular-nums; }
     .res-plus { background: rgba(16, 185, 129, 0.22); color: #34d399; }
     .res-minus { background: rgba(239, 68, 68, 0.22); color: #f87171; }
 
-    .history-label {
-      font-size: 11px;
-      color: #94a3b8;
-      display: flex;
-      justify-content: space-between;
-    }
+    .history-label { font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between; }
     .history-strip {
       display: flex;
       flex-wrap: wrap;
@@ -340,21 +338,22 @@
       font-family: monospace;
       font-size: 12px;
     }
-    .tok {
-      padding: 2px 5px;
-      border-radius: 4px;
-      font-weight: 700;
-    }
+    .tok { padding: 2px 5px; border-radius: 4px; font-weight: 700; }
     .tok-1 { background: rgba(16, 185, 129, 0.2); color: #34d399; }
     .tok-m1 { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
 
-    /* Нижня панель керування */
-    .bottom-controls {
+    /* ---------------------------------------------------------------------
+       Нижня панель керування
+       --------------------------------------------------------------------- */
+    .bottom-ui {
       position: fixed;
-      bottom: 12px;
-      left: 12px;
-      right: 12px;
+      left: calc(var(--pad) + var(--sal));
+      right: calc(var(--pad) + var(--sar));
+      bottom: calc(var(--pad) + var(--sab));
       z-index: 20;
+      pointer-events: none;
+    }
+    .bottom-controls {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
@@ -365,6 +364,7 @@
     .ctrl-group {
       pointer-events: auto;
       background: rgba(10, 15, 30, 0.88);
+      -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 12px;
@@ -375,7 +375,14 @@
       font-size: 12px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
+    .ctrl-label { color: #94a3b8; font-weight: 600; }
+    .angle-row { display: flex; align-items: center; gap: 8px; }
+
     .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       background: rgba(30, 41, 59, 0.9);
       color: #e2e8f0;
       border: 1px solid rgba(148, 163, 184, 0.3);
@@ -385,71 +392,207 @@
       font-weight: 600;
       cursor: pointer;
       transition: 0.15s;
+      touch-action: manipulation;
     }
     .btn:hover { background: rgba(51, 65, 85, 0.95); border-color: #38bdf8; }
-    .btn.active {
-      background: #0284c7;
-      border-color: #38bdf8;
-      color: #fff;
-    }
-    .btn-reset {
-      background: rgba(220, 38, 38, 0.22);
-      border-color: rgba(248, 113, 113, 0.45);
-      color: #fca5a5;
-    }
+    .btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .btn .ico.only-compact { display: none; }
+    .btn-settings { display: none; }
+    .btn-reset { background: rgba(220, 38, 38, 0.22); border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
     .btn-reset:hover { background: rgba(220, 38, 38, 0.4); }
 
     .btn-record {
       background: rgba(225, 29, 72, 0.22);
       border-color: rgba(251, 113, 133, 0.55);
       color: #fda4af;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }
     .btn-record:hover { background: rgba(225, 29, 72, 0.38); border-color: #fb7185; }
-    .btn-record.recording {
-      background: #e11d48;
-      border-color: #fda4af;
-      color: #ffffff;
-      animation: recPulse 1.2s infinite;
-    }
-    .rec-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #fb7185;
-      display: inline-block;
-    }
-    .btn-record.recording .rec-dot {
-      background: #ffffff;
-    }
+    .btn-record.recording { background: #e11d48; border-color: #fda4af; color: #ffffff; animation: recPulse 1.2s infinite; }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #fb7185; display: inline-block; flex: none; }
+    .btn-record.recording .rec-dot { background: #ffffff; }
     @keyframes recPulse {
       0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.65); }
       50% { box-shadow: 0 0 0 7px rgba(225, 29, 72, 0); }
     }
 
-    input[type="range"] {
-      width: 75px;
-      accent-color: #f472b6;
-      cursor: pointer;
-    }
+    input[type="range"] { width: 75px; accent-color: #f472b6; cursor: pointer; }
 
-    @media (max-width: 960px) {
-      .observer-card { width: 220px; top: 195px; padding: 9px; }
-      .correlators-grid { grid-template-columns: repeat(2, 1fr); }
+    /* =====================================================================
+       КОМПАКТНІ МАКЕТИ (телефон / планшет / вузьке вікно)
+       ===================================================================== */
+    .compact .top-bar { gap: 8px; }
+    .compact .chsh-panel {
+      position: relative;
+      max-width: none;
+      padding: 8px 10px;
+      border-radius: 12px;
     }
+    .compact .chsh-header { gap: 6px 8px; margin-bottom: 6px; justify-content: flex-start; padding-right: 76px; min-height: 30px; }
+    .compact .chsh-title { font-size: 12.5px; letter-spacing: 0.1px; }
+    .compact .chsh-toggle { display: inline-flex; order: 2; margin-left: auto; }
+    .compact .chsh-formula { order: 3; flex: 1 1 100%; font-size: 12px; text-align: center; padding: 3px 6px; }
+    .compact .chsh-panel.collapsed .chsh-formula,
+    .compact .chsh-panel.collapsed .correlators-grid { display: none; }
+    .compact .chsh-panel.collapsed .chsh-header { margin-bottom: 4px; }
+    .compact .chsh-panel.collapsed .scale-wrapper { margin-bottom: 0; }
+
+    .compact .s-value-row { gap: 4px 10px; margin-bottom: 6px; }
+    .compact .s-readout { font-size: 17px; }
+    .compact .s-sigma { font-size: 12px; }
+    .compact .s-status {
+      order: 5;
+      flex: 1 1 100%;
+      font-size: 10.5px;
+      line-height: 1.25;
+      padding: 3px 9px;
+      border-radius: 10px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .compact .scale-wrapper { height: 18px; margin-bottom: 8px; border-radius: 7px; }
+    .compact .scale-label { font-size: 9.5px; }
+    .compact .correlators-grid { gap: 6px; }
+    .compact .corr-box { font-size: 11.5px; padding: 4px 8px; }
+
+    /* Мова — маленька кнопка у правому верхньому куті панелі */
+    .compact .lang-menu-container { position: absolute; top: 6px; right: 6px; }
+    .compact .lang-btn { padding: 5px 9px; min-height: 30px; font-size: 12px; gap: 5px; border-radius: 9px; background: rgba(30, 41, 59, 0.92); }
+    .compact .lang-name { display: none; }
+    .compact .lang-code { display: inline; }
+    .compact .lang-option { padding: 12px 14px; }
+
+    /* Картки дослідників (спільне для side та dock) */
+    .compact .observer-card { padding: 7px 8px; gap: 5px; border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+    .compact .obs-header { padding-bottom: 4px; flex-wrap: wrap; gap: 2px 6px; }
+    .compact .obs-name { font-size: 12.5px; }
+    .compact .obs-badge { font-size: 10.5px; padding: 1px 6px; }
+    .compact .question-list { gap: 4px; }
+    .compact .q-item { padding: 4px 7px; font-size: 11px; }
+    .compact .q-top { justify-content: flex-start; align-items: baseline; gap: 6px; margin-bottom: 0; }
+    .compact .q-top > span:first-child { flex: none; }
+    .compact .q-top > span:last-child { min-width: 0; font-weight: 600; color: #cbd5e1; font-size: 10.5px; line-height: 1.2; }
+    .compact .q-desc { display: none; }
+    .compact .last-result-box { padding: 3px 8px; font-size: 11px; }
+    .compact .res-pill { font-size: 13px; padding: 1px 8px; }
+    .compact .history-label, .compact .history-strip { display: none; }
+    .compact.settings-open .history-label { display: flex; }
+    .compact.settings-open .history-strip { display: flex; max-height: 44px; }
+
+    /* Керування (спільне для side та dock) */
+    .compact .bottom-controls { gap: 6px; }
+    .compact .ctrl-group { padding: 5px 6px; gap: 5px; border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+    .compact .ctrl-label { display: none; }
+    .compact .btn { min-height: 38px; padding: 6px 9px; font-size: 12px; border-radius: 9px; }
+    .compact .btn .lbl { display: none; }
+    .compact .btn .ico { font-size: 16px; line-height: 1; }
+    .compact .btn .ico.only-compact { display: inline; }
+    .compact .btn-settings { display: inline-flex; }
+    .compact .rec-dot { width: 12px; height: 12px; }
+    .compact .ctrl-angles { display: none; }
+    .compact.settings-open .ctrl-angles { display: flex; }
+    .compact .angle-row { gap: 10px; }
+    .compact .angle-row > span { min-width: 64px; font-size: 12.5px; white-space: nowrap; }
+    .compact .angle-row input[type="range"] { flex: 1; width: auto; min-width: 100px; height: 30px; }
+
+    /* ---- DOCK: портретна орієнтація (телефони) ---- */
+    .layout-dock .top-bar {
+      top: calc(8px + var(--sat));
+      left: calc(8px + var(--sal));
+      right: calc(8px + var(--sar));
+    }
+    .layout-dock .bottom-ui {
+      left: calc(8px + var(--sal));
+      right: calc(8px + var(--sar));
+      bottom: calc(8px + var(--sab));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .layout-dock .observers-dock {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .layout-dock .observer-card {
+      position: static;
+      width: auto;
+      min-width: 0;
+      top: auto;
+    }
+    .layout-dock .correlators-grid { grid-template-columns: repeat(2, 1fr); }
+    .layout-dock .bottom-controls { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+    .layout-dock .ctrl-model { display: grid; grid-template-columns: 1fr 1fr; }
+    .layout-dock .ctrl-model .btn { font-size: 11.5px; line-height: 1.15; padding: 4px 6px; text-align: center; }
+    .layout-dock .ctrl-actions .btn { flex: 1; min-width: 0; padding: 6px 2px; }
+    .layout-dock .ctrl-angles { flex-direction: column; align-items: stretch; gap: 6px; }
+
+    /* ---- SIDE: альбомна орієнтація / планшет / вузьке вікно ---- */
+    .layout-side .top-bar { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); top: calc(6px + var(--sat)); }
+    .layout-side .chsh-panel { max-width: min(560px, 100%); margin: 0 auto; }
+    .layout-side .observer-card {
+      top: var(--cards-top, 90px);
+      width: clamp(150px, 21vw, 210px);
+    }
+    .layout-side .card-alice { left: calc(8px + var(--sal)); }
+    .layout-side .card-bob { right: calc(8px + var(--sar)); }
+    .layout-side .bottom-ui { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); bottom: calc(6px + var(--sab)); }
+    .layout-side .btn { min-height: 34px; }
+    .layout-side .ctrl-angles { order: -1; }
+    .layout-side .ctrl-model .btn { font-size: 11.5px; }
+
+    /* Запис: на телефоні замість довгого підпису — «REC» / «STOP» */
+    .compact .btn-record::after { content: 'REC'; font-size: 11px; font-weight: 800; letter-spacing: 0.3px; }
+    .compact .btn-record.recording::after { content: 'STOP'; }
+    .layout-dock .btn-record { gap: 5px; }
+
+    /* Дуже низькі екрани (телефон в альбомній орієнтації): картка показує лише активне питання */
+    .tiny { --cw: clamp(128px, 22vw, 172px); }
+    .tiny .observer-card { width: var(--cw); top: calc(6px + var(--sat)); }
+    .tiny .q-item:not(.active-a):not(.active-b) { display: none; }
+    /* Верхня панель стискається між двома картками, кнопка мови лишається в її куті */
+    .tiny .top-bar {
+      top: calc(6px + var(--sat));
+      left: calc(var(--cw) + 16px + var(--sal));
+      right: calc(var(--cw) + 16px + var(--sar));
+    }
+    .tiny .chsh-panel { max-width: none; }
+    .tiny .chsh-header { margin-bottom: 4px; }
+    .tiny .scale-wrapper { margin-bottom: 6px; }
   </style>
 </head>
 <body>
+  <script>
+    /* Визначення макета ДО першого малювання, щоб інтерфейс не «стрибав». */
+    (function () {
+      function mode() {
+        var w = window.innerWidth, h = window.innerHeight;
+        if (w < h) return 'dock';                          // портрет (телефон)
+        if (h <= 560 || w < 1100) return 'side';           // альбом: телефон, планшет, вузьке вікно
+        return 'desktop';
+      }
+      window.__layoutMode = mode;
+      window.__applyLayoutClasses = function () {
+        var m = mode(), c = document.body.classList;
+        c.remove('layout-desktop', 'layout-dock', 'layout-side');
+        c.add('layout-' + m);
+        c.toggle('compact', m !== 'desktop');
+        c.toggle('tiny', m === 'side' && window.innerHeight <= 560);
+        return m;
+      };
+      window.__applyLayoutClasses();
+    })();
+  </script>
+
   <div id="canvas-container"></div>
 
   <!-- Верхня панель CHSH і вибір мови -->
   <div class="top-bar">
-    <div class="chsh-panel">
+    <div class="chsh-panel collapsed">
       <div class="chsh-header">
         <div class="chsh-title" data-i18n="chshTitle">Тест нерівностей Белла (CHSH)</div>
         <div class="chsh-formula">S = |E(A,B) − E(A,B′) + E(A′,B) + E(A′,B′)| ≤ 2</div>
+        <button id="chsh-toggle" class="chsh-toggle" aria-expanded="false" aria-label="CHSH"><span class="chev">▾</span></button>
       </div>
 
       <div class="s-value-row">
@@ -465,11 +608,11 @@
 
       <div class="scale-wrapper">
         <div id="scale-fill" class="scale-fill" style="width: 0%;"></div>
-        <div id="scale-sigma" class="scale-sigma-band" style="left: 0%; width: 0%;"></div>
+        <div id="scale-sigma" class="scale-sigma-band" style="left: 0%; width: 0%; visibility: hidden;"></div>
         <div class="scale-marker marker-2"></div>
-        <div class="scale-label" style="left: 67.5%; color:#fbbf24;">2.00</div>
+        <div class="scale-label lbl-2">2.00</div>
         <div class="scale-marker marker-tsirelson"></div>
-        <div class="scale-label" style="left: 84%; color:#f472b6;">2√2 ≈ 2.83</div>
+        <div class="scale-label lbl-ts">2√2 ≈ 2.83</div>
       </div>
 
       <div class="correlators-grid">
@@ -482,99 +625,107 @@
 
     <!-- Кнопка вибору мови -->
     <div class="lang-menu-container">
-      <button id="lang-btn" class="lang-btn">
+      <button id="lang-btn" class="lang-btn" aria-label="Language">
         <span>🌐</span>
-        <span id="current-lang-label">Українська</span>
+        <span id="current-lang-label" class="lang-name">Українська</span>
+        <span id="current-lang-code" class="lang-code">UK</span>
         <span>▾</span>
       </button>
       <div id="lang-dropdown" class="lang-dropdown"></div>
     </div>
   </div>
 
-  <!-- Картка Аліси (ліворуч) -->
-  <div class="observer-card card-alice">
-    <div class="obs-header">
-      <div class="obs-name" data-i18n="aliceName">Дослідник A (ліворуч)</div>
-      <div class="obs-badge" id="alice-angle-badge">θ = 0°</div>
-    </div>
-    <div class="question-list">
-      <div class="q-item active-a" id="q-a">
-        <div class="q-top"><span>A (0°)</span><span data-i18n="qAShort">Кіт сонний?</span></div>
-        <div class="q-desc" data-i18n="qADesc">+1: бадьорий / −1: сонний</div>
+  <!-- Нижній блок: картки дослідників (на телефоні) + керування -->
+  <div class="bottom-ui" id="bottom-ui">
+
+    <div class="observers-dock">
+      <!-- Картка Київ (ліворуч) -->
+      <div class="observer-card card-alice">
+        <div class="obs-header">
+          <div class="obs-name" data-i18n="aliceName">Дослідник A (ліворуч)</div>
+          <div class="obs-badge" id="alice-angle-badge">θ = 0°</div>
+        </div>
+        <div class="question-list">
+          <div class="q-item active-a" id="q-a">
+            <div class="q-top"><span>A (0°)</span><span data-i18n="qAShort">Кіт сонний?</span></div>
+            <div class="q-desc" data-i18n="qADesc">+1: бадьорий / −1: сонний</div>
+          </div>
+          <div class="q-item" id="q-ap">
+            <div class="q-top"><span>A′ (90°)</span><span data-i18n="qApShort">Кіт голодний?</span></div>
+            <div class="q-desc" data-i18n="qApDesc">+1: ситий / −1: голодний</div>
+          </div>
+        </div>
+        <div class="last-result-box">
+          <span data-i18n="lastOutcome">Результат вимірювання:</span>
+          <span id="alice-last" class="res-pill res-plus">—</span>
+        </div>
+        <div class="history-label">
+          <span data-i18n="seqLabel">Послідовність:</span>
+          <span id="alice-count">0</span>
+        </div>
+        <div id="alice-history" class="history-strip"></div>
       </div>
-      <div class="q-item" id="q-ap">
-        <div class="q-top"><span>A′ (90°)</span><span data-i18n="qApShort">Кіт голодний?</span></div>
-        <div class="q-desc" data-i18n="qApDesc">+1: ситий / −1: голодний</div>
+
+      <!-- Картка Бетельгейзе (праворуч) -->
+      <div class="observer-card card-bob">
+        <div class="obs-header">
+          <div class="obs-name" data-i18n="bobName">Дослідник B (праворуч)</div>
+          <div class="obs-badge" id="bob-angle-badge">θ = 45°</div>
+        </div>
+        <div class="question-list">
+          <div class="q-item active-b" id="q-b">
+            <div class="q-top"><span>B (<span id="lbl-ang-b">45</span>°)</span><span data-i18n="qBShort">Зсув фази B</span></div>
+            <div class="q-desc" data-i18n="qBDesc">Базис, повернутий на кут θB</div>
+          </div>
+          <div class="q-item" id="q-bp">
+            <div class="q-top"><span>B′ (<span id="lbl-ang-bp">135</span>°)</span><span data-i18n="qBpShort">Зсув фази B′</span></div>
+            <div class="q-desc" data-i18n="qBpDesc">Базис, повернутий на кут θB′</div>
+          </div>
+        </div>
+        <div class="last-result-box">
+          <span data-i18n="lastOutcome">Результат вимірювання:</span>
+          <span id="bob-last" class="res-pill res-minus">—</span>
+        </div>
+        <div class="history-label">
+          <span data-i18n="seqLabel">Послідовність:</span>
+          <span id="bob-count">0</span>
+        </div>
+        <div id="bob-history" class="history-strip"></div>
       </div>
     </div>
-    <div class="last-result-box">
-      <span data-i18n="lastOutcome">Результат вимірювання:</span>
-      <span id="alice-last" class="res-pill res-plus">—</span>
+
+    <div class="bottom-controls">
+      <div class="ctrl-group ctrl-model">
+        <span class="ctrl-label" data-i18n="modelLabel">Модель:</span>
+        <button id="btn-quantum" class="btn active" data-i18n="modelQuantum">Квантова заплутаність</button>
+        <button id="btn-classical" class="btn" data-i18n="modelClassical">Приховані параметри (λ)</button>
+      </div>
+
+      <div class="ctrl-group ctrl-angles">
+        <label class="angle-row">
+          <span>θ<sub>B</sub>: <strong id="val-ang-b">45</strong>°</span>
+          <input type="range" id="slider-b" min="0" max="180" value="45" />
+        </label>
+        <label class="angle-row">
+          <span>θ<sub>B′</sub>: <strong id="val-ang-bp">135</strong>°</span>
+          <input type="range" id="slider-bp" min="0" max="180" value="135" />
+        </label>
+      </div>
+
+      <div class="ctrl-group ctrl-actions">
+        <span class="ctrl-label" data-i18n="speedLabel">Швидкість:</span>
+        <button class="btn speed-btn active" data-speed="1">1×</button>
+        <button class="btn speed-btn" data-speed="3">3×</button>
+        <button class="btn speed-btn" data-speed="8">8×</button>
+        <button id="btn-camera-tour" class="btn" data-titled><span class="ico">🎥</span><span class="lbl" id="camera-btn-label" data-i18n="cameraStart">Автокамера</span></button>
+        <button id="btn-record" class="btn btn-record" data-titled><span class="rec-dot"></span><span class="lbl" id="record-btn-label" data-i18n="recordStart">Запис відео</span></button>
+        <button id="btn-reset" class="btn btn-reset" data-titled><span class="ico only-compact">⟲</span><span class="lbl" data-i18n="resetBtn">Скинути</span></button>
+        <button id="btn-settings" class="btn btn-settings" data-titled><span class="ico">⚙</span><span class="lbl" data-i18n="settingsBtn">Кути й журнал</span></button>
+      </div>
     </div>
-    <div class="history-label">
-      <span data-i18n="seqLabel">Послідовність:</span>
-      <span id="alice-count">0</span>
-    </div>
-    <div id="alice-history" class="history-strip"></div>
   </div>
 
-  <!-- Картка Боба (праворуч) -->
-  <div class="observer-card card-bob">
-    <div class="obs-header">
-      <div class="obs-name" data-i18n="bobName">Дослідник B (праворуч)</div>
-      <div class="obs-badge" id="bob-angle-badge">θ = 45°</div>
-    </div>
-    <div class="question-list">
-      <div class="q-item active-b" id="q-b">
-        <div class="q-top"><span>B (<span id="lbl-ang-b">45</span>°)</span><span data-i18n="qBShort">Зсув фази B</span></div>
-        <div class="q-desc" data-i18n="qBDesc">Базис, повернутий на кут θB</div>
-      </div>
-      <div class="q-item" id="q-bp">
-        <div class="q-top"><span>B′ (<span id="lbl-ang-bp">135</span>°)</span><span data-i18n="qBpShort">Зсув фази B′</span></div>
-        <div class="q-desc" data-i18n="qBpDesc">Базис, повернутий на кут θB′</div>
-      </div>
-    </div>
-    <div class="last-result-box">
-      <span data-i18n="lastOutcome">Результат вимірювання:</span>
-      <span id="bob-last" class="res-pill res-minus">—</span>
-    </div>
-    <div class="history-label">
-      <span data-i18n="seqLabel">Послідовність:</span>
-      <span id="bob-count">0</span>
-    </div>
-    <div id="bob-history" class="history-strip"></div>
-  </div>
-
-  <!-- Нижня панель керування -->
-  <div class="bottom-controls">
-    <div class="ctrl-group">
-      <span data-i18n="modelLabel" style="color:#94a3b8; font-weight:600;">Модель:</span>
-      <button id="btn-quantum" class="btn active" data-i18n="modelQuantum">Квантова заплутаність</button>
-      <button id="btn-classical" class="btn" data-i18n="modelClassical">Приховані параметри (λ)</button>
-    </div>
-
-    <div class="ctrl-group">
-      <span>θ<sub>B</sub>: <strong id="val-ang-b">45</strong>°</span>
-      <input type="range" id="slider-b" min="0" max="180" value="45" />
-      <span>θ<sub>B′</sub>: <strong id="val-ang-bp">135</strong>°</span>
-      <input type="range" id="slider-bp" min="0" max="180" value="135" />
-    </div>
-
-    <div class="ctrl-group">
-      <span data-i18n="speedLabel" style="color:#94a3b8; font-weight:600;">Швидкість:</span>
-      <button class="btn speed-btn active" data-speed="1">1×</button>
-      <button class="btn speed-btn" data-speed="3">3×</button>
-      <button class="btn speed-btn" data-speed="8">8×</button>
-      <button id="btn-camera-tour" class="btn" data-i18n="cameraStart">🎥 Автокамера</button>
-      <button id="btn-record" class="btn btn-record">
-        <span class="rec-dot"></span>
-        <span id="record-btn-label" data-i18n="recordStart">Запис відео</span>
-      </button>
-      <button id="btn-reset" class="btn btn-reset" data-i18n="resetBtn">Скинути</button>
-    </div>
-  </div>
-
-  <!-- Three.js (r128) + OrbitControls -->
+    <!-- Three.js (r128) + OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
@@ -611,8 +762,9 @@
         resetBtn: 'Скидання',
         recordStart: 'Запис відео',
         recordStop: 'Стоп і зберегти',
-        cameraStart: '🎥 Автокамера',
-        cameraStop: '⏸ Зупинити камеру',
+        cameraStart: 'Автокамера',
+        cameraStop: 'Стоп камера',
+        settingsBtn: 'Кути й журнал',
         sceneSource: 'ЕПР-ДЖЕРЕЛО |ψ⁻⟩',
         sceneAlice: 'Київ (A / A′)',
         sceneBob: 'Бетельгейзе (B / B′)'
@@ -643,8 +795,9 @@
         resetBtn: 'Reset',
         recordStart: 'Record Video',
         recordStop: 'Stop & Save',
-        cameraStart: '🎥 Auto camera',
-        cameraStop: '⏸ Stop camera',
+        cameraStart: 'Auto camera',
+        cameraStop: 'Stop camera',
+        settingsBtn: 'Angles & log',
         sceneSource: 'EPR SOURCE |ψ⁻⟩',
         sceneAlice: 'ALICE (A / A′)',
         sceneBob: 'BOB (B / B′)'
@@ -690,7 +843,7 @@
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = true;
       container.appendChild(renderer.domElement);
 
@@ -698,6 +851,9 @@
       controls.enableDamping = true;
       controls.target.set(0, 1.5, 0);
       controls.maxPolarAngle = Math.PI / 2 - 0.04;
+      controls.minDistance = 3;
+      controls.maxDistance = 110;
+      controls.rotateSpeed = 0.8;
 
       // Освітлення
       scene.add(new THREE.AmbientLight(0x475569, 1.2));
@@ -712,14 +868,14 @@
 
       // Підлога лабораторії та сітка
       const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(70, 70),
+        new THREE.PlaneGeometry(200, 200),
         new THREE.MeshStandardMaterial({ color: 0x090e1c, roughness: 0.75, metalness: 0.25 })
       );
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       scene.add(floor);
 
-      const grid = new THREE.GridHelper(60, 60, 0x1e3a8a, 0x0f172a);
+      const grid = new THREE.GridHelper(120, 120, 0x1e3a8a, 0x0f172a);
       grid.position.y = 0.01;
       scene.add(grid);
 
@@ -738,7 +894,17 @@
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.fillStyle = 'rgba(10, 15, 30, 0.78)';
           ctx.beginPath();
-          ctx.roundRect(16, 20, 480, 88, 22);
+          if (ctx.roundRect) {
+            ctx.roundRect(16, 20, 480, 88, 22);
+          } else {
+            const x = 16, y = 20, w = 480, h = 88, r = 22;
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+          }
           ctx.fill();
           ctx.strokeStyle = color;
           ctx.lineWidth = 4;
@@ -1777,6 +1943,15 @@ function createCatBox() {
       }
 
       // Активні пари, що рухаються конвеєром
+      function disposeObject(root) {
+        root.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+          }
+        });
+      }
+
       const activePairs = [];
       let spawnTimer = 0;
 
@@ -1863,6 +2038,7 @@ function createCatBox() {
         const band = document.getElementById('scale-sigma');
         band.style.left = `${lowPct}%`;
         band.style.width = `${Math.max(0, highPct - lowPct)}%`;
+        band.style.visibility = sigmaS > 0 ? 'visible' : 'hidden';
 
         // Стан порушення нерівності Белла
         const statusEl = document.getElementById('s-status');
@@ -1932,6 +2108,13 @@ function createCatBox() {
       /* =======================================================================
          7. ЛОКАЛІЗАЦІЯ, ЕЛЕМЕНТИ КЕРУВАННЯ ТА ЗАПИС ВІДЕО
          ======================================================================= */
+      function refreshTitles() {
+        document.querySelectorAll('[data-titled]').forEach(b => {
+          const l = b.querySelector('.lbl');
+          if (l) { b.title = l.textContent; b.setAttribute('aria-label', l.textContent); }
+        });
+      }
+
       function applyLanguage(lang) {
         if (!I18N[lang]) return;
         STATE.lang = lang;
@@ -1945,7 +2128,9 @@ function createCatBox() {
 
         document.getElementById('record-btn-label').textContent =
           STATE.isRecording ? dict.recordStop : dict.recordStart;
-        cameraTourBtn.textContent = dict[STATE.isAutoTour ? 'cameraStop' : 'cameraStart'];
+        document.getElementById('camera-btn-label').textContent = dict[STATE.isAutoTour ? 'cameraStop' : 'cameraStart'];
+        document.getElementById('current-lang-code').textContent = lang.toUpperCase();
+        refreshTitles();
 
         document.querySelectorAll('.lang-option').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.lang === lang);
@@ -2034,7 +2219,8 @@ function createCatBox() {
         STATE.isAutoTour = enabled;
         STATE.tourTime = 0;
         cameraTourBtn.classList.toggle('active', enabled);
-        cameraTourBtn.textContent = I18N[STATE.lang][enabled ? 'cameraStop' : 'cameraStart'];
+        document.getElementById('camera-btn-label').textContent = I18N[STATE.lang][enabled ? 'cameraStop' : 'cameraStart'];
+        refreshTitles();
         // Поки камера рухається автоматично, ручне керування вимкнено.
         controls.enabled = !enabled && !STATE.isRecording;
       }
@@ -2044,6 +2230,9 @@ function createCatBox() {
       let mediaRecorder = null;
       let recordedChunks = [];
       const recordBtn = document.getElementById('btn-record');
+      if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+        recordBtn.style.display = 'none';
+      }
 
       function pickMimeType() {
         const candidates = [
@@ -2099,6 +2288,7 @@ function createCatBox() {
         controls.enabled = false;
         recordBtn.classList.add('recording');
         document.getElementById('record-btn-label').textContent = I18N[STATE.lang].recordStop;
+        refreshTitles();
       }
 
       function stopVideoRecording() {
@@ -2109,6 +2299,7 @@ function createCatBox() {
         controls.enabled = !STATE.isAutoTour;
         recordBtn.classList.remove('recording');
         document.getElementById('record-btn-label').textContent = I18N[STATE.lang].recordStart;
+        refreshTitles();
       }
 
       recordBtn.addEventListener('click', () => {
@@ -2124,7 +2315,7 @@ function createCatBox() {
       // Цикл призначений для автономної демонстрації та запису відео.
       const tourWaypoints = [
         // Загальний установчий план
-        { pos: new THREE.Vector3(0, 8.8, 22.5), target: new THREE.Vector3(0, 1.4, 0), duration: 7 },
+        { pos: new THREE.Vector3(0, 8.8, 22.5), target: new THREE.Vector3(0, 1.4, 0), duration: 7, wide: true },
         // Низький плавний обліт від джерела до Аліси
         { pos: new THREE.Vector3(-5.5, 4.8, 13.5), target: new THREE.Vector3(-1.5, 1.8, 0), duration: 6 },
         // Великий план дослідника A
@@ -2138,8 +2329,16 @@ function createCatBox() {
         // Великий план дослідника B
         { pos: new THREE.Vector3(11.8, 3.4, 6.0), target: new THREE.Vector3(9.5, 2.0, 0), duration: 6 },
         // Повернення до загального плану з протилежного ракурсу
-        { pos: new THREE.Vector3(0, 10.5, -18.5), target: new THREE.Vector3(0, 1.5, 0), duration: 8 }
+        { pos: new THREE.Vector3(0, 10.5, -18.5), target: new THREE.Vector3(0, 1.5, 0), duration: 8, wide: true }
       ];
+
+      // Відстань, на якій вся сцена вміщується в екран (оновлюється в updateLayout).
+      let fitDist = 20.4;
+      function tourPoint(wp) {
+        const scale = Math.max(1, fitDist / 20.4);
+        const k = wp.wide ? scale : 1 + (scale - 1) * 0.45;
+        return wp.target.clone().add(wp.pos.clone().sub(wp.target).multiplyScalar(k));
+      }
 
       function updateCameraTour(rawDt) {
         STATE.tourTime += rawDt;
@@ -2159,7 +2358,7 @@ function createCatBox() {
           ? 4 * localT * localT * localT
           : 1 - Math.pow(-2 * localT + 2, 3) / 2;
 
-        const desiredPos = new THREE.Vector3().lerpVectors(wpA.pos, wpB.pos, eased);
+        const desiredPos = new THREE.Vector3().lerpVectors(tourPoint(wpA), tourPoint(wpB), eased);
         const desiredTarget = new THREE.Vector3().lerpVectors(wpA.target, wpB.target, eased);
         const follow = 1 - Math.exp(-rawDt * 1.35);
         camera.position.lerp(desiredPos, follow);
@@ -2212,6 +2411,7 @@ function createCatBox() {
             if (p.progress >= 1.0) {
               p.measured = true;
               scene.remove(p.linkLine); // Колапс заплутаності
+              disposeObject(p.linkLine);
               p.boxA.catGroup.visible = true;
               p.boxB.catGroup.visible = true;
 
@@ -2246,6 +2446,8 @@ function createCatBox() {
           if (p.progress >= 1.85) {
             scene.remove(p.boxA.root);
             scene.remove(p.boxB.root);
+            disposeObject(p.boxA.root);
+            disposeObject(p.boxB.root);
             activePairs.splice(i, 1);
           }
         }
@@ -2255,15 +2457,111 @@ function createCatBox() {
         }
 
         controls.update();
+        const camDist = camera.position.distanceTo(controls.target);
+        scene.fog.density = 0.022 * Math.min(1, 20.4 / Math.max(camDist, 1));
         renderer.render(scene, camera);
       }
 
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
+      /* =======================================================================
+         9. АДАПТИВНИЙ МАКЕТ: ПК / ПЛАНШЕТ / ТЕЛЕФОН (портрет і альбом)
+         Камера підбирається так, щоб сцена повністю вміщувалась у вільну зону
+         між панелями інтерфейсу, а центр кадру зсувається в цю зону.
+         ======================================================================= */
+      const panelEl = document.querySelector('.chsh-panel');
+      const bottomUiEl = document.getElementById('bottom-ui');
+      const chshToggleBtn = document.getElementById('chsh-toggle');
+      const settingsBtn = document.getElementById('btn-settings');
+      const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const VIEW_DIR = new THREE.Vector3(0, 6, 19.5).normalize();
+      let lastFit = null;
+      let lastSizeKey = '';
+
+      function updateLayout() {
+        const mode = window.__applyLayoutClasses();
+        const compact = mode !== 'desktop';
+        const W = window.innerWidth;
+        const H = window.innerHeight;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1.75 : 2);
+        const sizeKey = W + 'x' + H + '@' + dpr;
+        if (sizeKey !== lastSizeKey) {
+          lastSizeKey = sizeKey;
+          renderer.setPixelRatio(dpr);
+          renderer.setSize(W, H);
+        }
+        camera.aspect = W / H;
+
+        // Картки по боках стартують одразу під верхньою панеллю.
+        const panelRect = panelEl.getBoundingClientRect();
+        document.documentElement.style.setProperty('--cards-top', Math.round(panelRect.bottom + 10) + 'px');
+
+        // Вільна зона для 3D-сцени
+        let freeTop = 0, freeBottom = H, minDist = 20.4;
+        if (compact) {
+          minDist = 8;
+          freeTop = panelRect.bottom + 6;
+          freeBottom = bottomUiEl.getBoundingClientRect().top - 6;
+          if (mode === 'side' && !document.body.classList.contains('tiny')) {
+            document.querySelectorAll('.observer-card').forEach(card => {
+              freeTop = Math.max(freeTop, card.getBoundingClientRect().bottom + 6);
+            });
+          }
+          const minBand = H * 0.2;
+          if (freeBottom - freeTop < minBand) freeBottom = freeTop + minBand;
+        }
+
+        // Відстань, на якій сцена (±12.2 по ширині, ≈6.4 по висоті) вміщується в екран
+        const distH = 12.2 / (TAN_HALF_FOV * camera.aspect);
+        const distV = compact ? (6.4 * H) / (Math.max(40, freeBottom - freeTop) * 2 * TAN_HALF_FOV) : 0;
+        const dist = Math.max(minDist, distH, distV) * 1.03;
+
+        if (compact) {
+          camera.setViewOffset(W, H, 0, Math.round(H / 2 - (freeTop + freeBottom) / 2), W, H);
+        } else {
+          camera.clearViewOffset();
+        }
         camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        if (lastFit === null) {
+          controls.target.set(0, 1.5, 0);
+          camera.position.copy(controls.target).addScaledVector(VIEW_DIR, dist);
+        } else if (!STATE.isAutoTour && !STATE.isRecording && Math.abs(dist - lastFit) > 0.3) {
+          // Зберігаємо ракурс і масштаб, обраний користувачем, змінюючи лише відстань пропорційно.
+          camera.position.sub(controls.target).multiplyScalar(dist / lastFit).add(controls.target);
+        }
+        lastFit = dist;
+        fitDist = dist;
+      }
+
+      let layoutRaf = 0;
+      function scheduleLayout() {
+        if (layoutRaf) return;
+        layoutRaf = requestAnimationFrame(() => { layoutRaf = 0; updateLayout(); });
+      }
+
+      chshToggleBtn.addEventListener('click', () => {
+        const collapsed = panelEl.classList.toggle('collapsed');
+        chshToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+        scheduleLayout();
+      });
+      settingsBtn.addEventListener('click', () => {
+        const open = document.body.classList.toggle('settings-open');
+        settingsBtn.classList.toggle('active', open);
+        scheduleLayout();
       });
 
+      window.addEventListener('resize', scheduleLayout);
+      window.addEventListener('orientationchange', () => setTimeout(scheduleLayout, 250));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleLayout);
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(scheduleLayout);
+        ro.observe(panelEl);
+        ro.observe(bottomUiEl);
+      }
+      // iOS: не даємо щипку масштабувати всю сторінку — він керує камерою
+      document.addEventListener('gesturestart', e => e.preventDefault());
+
+      updateLayout();
       animate();
     });
   </script>
