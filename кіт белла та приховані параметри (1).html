@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Нерівності Белла (CHSH) і кіт Шредінгера — 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #060913;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Верхня панель CHSH і кнопка вибору мови */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .chsh-panel {
+      pointer-events: auto;
+      background: rgba(10, 15, 30, 0.86);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(99, 179, 237, 0.3);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      max-width: 780px;
+      width: 100%;
+    }
+
+    .chsh-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .chsh-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #7dd3fc;
+      letter-spacing: 0.3px;
+    }
+
+    .chsh-formula {
+      font-family: 'Cambria Math', 'Times New Roman', serif;
+      font-size: 14px;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.7);
+      padding: 3px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .s-value-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    .s-readout {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+    }
+
+    .s-sigma {
+      font-size: 15px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    .s-status {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .status-quantum {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+    .status-classical {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+    .status-wait {
+      background: rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    /* Шкала S від 0 до 3.0 */
+    .scale-wrapper {
+      position: relative;
+      height: 22px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .scale-fill {
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #10b981);
+      transition: width 0.2s ease;
+    }
+    .scale-sigma-band {
+      position: absolute;
+      top: 0; bottom: 0;
+      background: rgba(255, 255, 255, 0.28);
+      border-left: 1px dashed #fff;
+      border-right: 1px dashed #fff;
+      transition: left 0.2s ease, width 0.2s ease;
+    }
+    .scale-marker {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 2px;
+      z-index: 3;
+    }
+    .marker-2 { left: 66.67%; background: #f59e0b; }
+    .marker-tsirelson { left: 94.28%; background: #ec4899; }
+    .scale-label {
+      position: absolute;
+      top: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      z-index: 4;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    .correlators-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .corr-box {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .corr-box span:first-child { color: #94a3b8; font-weight: 600; }
+    .corr-box span:last-child { color: #f8fafc; font-weight: 700; }
+
+    /* Перемикач мови */
+    .lang-menu-container {
+      pointer-events: auto;
+      position: relative;
+    }
+    .lang-btn {
+      background: rgba(10, 15, 30, 0.88);
+      backdrop-filter: blur(12px);
+      color: #f8fafc;
+      border: 1px solid rgba(99, 179, 237, 0.4);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      transition: 0.2s;
+    }
+    .lang-btn:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
+    .lang-dropdown {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(99, 179, 237, 0.35);
+      border-radius: 12px;
+      overflow: hidden;
+      min-width: 155px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+    }
+    .lang-dropdown.open { display: block; }
+    .lang-option {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      padding: 10px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .lang-option:hover { background: rgba(56, 189, 248, 0.18); }
+    .lang-option.active { color: #38bdf8; font-weight: 700; }
+
+    /* Картки спостерігачів (ліворуч Аліса, праворуч Боб) */
+    .observer-card {
+      position: fixed;
+      top: 170px;
+      width: 280px;
+      z-index: 15;
+      background: rgba(10, 15, 30, 0.86);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      pointer-events: auto;
+    }
+    .card-alice {
+      left: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .card-bob {
+      right: 12px;
+      border: 1px solid rgba(244, 114, 182, 0.35);
+    }
+    .obs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding-bottom: 6px;
+    }
+    .obs-name { font-size: 14px; font-weight: 800; }
+    .card-alice .obs-name { color: #38bdf8; }
+    .card-bob .obs-name { color: #f472b6; }
+    .obs-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.9);
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .question-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .q-item {
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 12px;
+      transition: 0.2s;
+    }
+    .q-item.active-a {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+    .q-item.active-b {
+      border-color: #f472b6;
+      background: rgba(244, 114, 182, 0.16);
+      box-shadow: 0 0 12px rgba(244, 114, 182, 0.2);
+    }
+    .q-top {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .q-desc { color: #94a3b8; font-size: 11px; }
+
+    .last-result-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 12px;
+    }
+    .res-pill {
+      font-weight: 800;
+      font-size: 14px;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .res-plus { background: rgba(16, 185, 129, 0.22); color: #34d399; }
+    .res-minus { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+
+    .history-label {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .history-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-height: 76px;
+      overflow-y: auto;
+      padding: 6px;
+      background: rgba(6, 9, 19, 0.75);
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .tok {
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .tok-1 { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .tok-m1 { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+
+    /* Нижня панель керування */
+    .bottom-controls {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .ctrl-group {
+      pointer-events: auto;
+      background: rgba(10, 15, 30, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn:hover { background: rgba(51, 65, 85, 0.95); border-color: #38bdf8; }
+    .btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .btn-reset {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+    .btn-reset:hover { background: rgba(220, 38, 38, 0.4); }
+
+    .btn-record {
+      background: rgba(225, 29, 72, 0.22);
+      border-color: rgba(251, 113, 133, 0.55);
+      color: #fda4af;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-record:hover { background: rgba(225, 29, 72, 0.38); border-color: #fb7185; }
+    .btn-record.recording {
+      background: #e11d48;
+      border-color: #fda4af;
+      color: #ffffff;
+      animation: recPulse 1.2s infinite;
+    }
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fb7185;
+      display: inline-block;
+    }
+    .btn-record.recording .rec-dot {
+      background: #ffffff;
+    }
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.65); }
+      50% { box-shadow: 0 0 0 7px rgba(225, 29, 72, 0); }
+    }
+
+    input[type="range"] {
+      width: 75px;
+      accent-color: #f472b6;
+      cursor: pointer;
+    }
+
+    @media (max-width: 960px) {
+      .observer-card { width: 220px; top: 195px; padding: 9px; }
+      .correlators-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Верхня панель CHSH і вибір мови -->
+  <div class="top-bar">
+    <div class="chsh-panel">
+      <div class="chsh-header">
+        <div class="chsh-title" data-i18n="chshTitle">Тест нерівностей Белла (CHSH)</div>
+        <div class="chsh-formula">S = |E(A,B) − E(A,B′) + E(A′,B) + E(A′,B′)| ≤ 2</div>
+      </div>
+
+      <div class="s-value-row">
+        <div class="s-readout">
+          S = <span id="s-val">0.000</span>
+          <span class="s-sigma">± <span id="s-err">0.000</span> (1σ)</span>
+        </div>
+        <div id="s-status" class="s-status status-wait" data-i18n="statusWait">Набір статистики...</div>
+        <div style="font-size:12px; color:#94a3b8; margin-left:auto;">
+          <span data-i18n="pairsCount">Пар виміряно</span>: <strong id="total-pairs" style="color:#f8fafc;">0</strong>
+        </div>
+      </div>
+
+      <div class="scale-wrapper">
+        <div id="scale-fill" class="scale-fill" style="width: 0%;"></div>
+        <div id="scale-sigma" class="scale-sigma-band" style="left: 0%; width: 0%;"></div>
+        <div class="scale-marker marker-2"></div>
+        <div class="scale-label" style="left: 67.5%; color:#fbbf24;">2.00</div>
+        <div class="scale-marker marker-tsirelson"></div>
+        <div class="scale-label" style="left: 84%; color:#f472b6;">2√2 ≈ 2.83</div>
+      </div>
+
+      <div class="correlators-grid">
+        <div class="corr-box"><span>E(A, B)</span><span id="e-ab">0.00</span></div>
+        <div class="corr-box"><span>E(A, B′)</span><span id="e-abp">0.00</span></div>
+        <div class="corr-box"><span>E(A′, B)</span><span id="e-apb">0.00</span></div>
+        <div class="corr-box"><span>E(A′, B′)</span><span id="e-apbp">0.00</span></div>
+      </div>
+    </div>
+
+    <!-- Кнопка вибору мови -->
+    <div class="lang-menu-container">
+      <button id="lang-btn" class="lang-btn">
+        <span>🌐</span>
+        <span id="current-lang-label">Українська</span>
+        <span>▾</span>
+      </button>
+      <div id="lang-dropdown" class="lang-dropdown"></div>
+    </div>
+  </div>
+
+  <!-- Картка Аліси (ліворуч) -->
+  <div class="observer-card card-alice">
+    <div class="obs-header">
+      <div class="obs-name" data-i18n="aliceName">Дослідник A (ліворуч)</div>
+      <div class="obs-badge" id="alice-angle-badge">θ = 0°</div>
+    </div>
+    <div class="question-list">
+      <div class="q-item active-a" id="q-a">
+        <div class="q-top"><span>A (0°)</span><span data-i18n="qAShort">Кіт сонний?</span></div>
+        <div class="q-desc" data-i18n="qADesc">+1: бадьорий / −1: сонний</div>
+      </div>
+      <div class="q-item" id="q-ap">
+        <div class="q-top"><span>A′ (90°)</span><span data-i18n="qApShort">Кіт голодний?</span></div>
+        <div class="q-desc" data-i18n="qApDesc">+1: ситий / −1: голодний</div>
+      </div>
+    </div>
+    <div class="last-result-box">
+      <span data-i18n="lastOutcome">Результат вимірювання:</span>
+      <span id="alice-last" class="res-pill res-plus">—</span>
+    </div>
+    <div class="history-label">
+      <span data-i18n="seqLabel">Послідовність:</span>
+      <span id="alice-count">0</span>
+    </div>
+    <div id="alice-history" class="history-strip"></div>
+  </div>
+
+  <!-- Картка Боба (праворуч) -->
+  <div class="observer-card card-bob">
+    <div class="obs-header">
+      <div class="obs-name" data-i18n="bobName">Дослідник B (праворуч)</div>
+      <div class="obs-badge" id="bob-angle-badge">θ = 45°</div>
+    </div>
+    <div class="question-list">
+      <div class="q-item active-b" id="q-b">
+        <div class="q-top"><span>B (<span id="lbl-ang-b">45</span>°)</span><span data-i18n="qBShort">Зсув фази B</span></div>
+        <div class="q-desc" data-i18n="qBDesc">Базис, повернутий на кут θB</div>
+      </div>
+      <div class="q-item" id="q-bp">
+        <div class="q-top"><span>B′ (<span id="lbl-ang-bp">135</span>°)</span><span data-i18n="qBpShort">Зсув фази B′</span></div>
+        <div class="q-desc" data-i18n="qBpDesc">Базис, повернутий на кут θB′</div>
+      </div>
+    </div>
+    <div class="last-result-box">
+      <span data-i18n="lastOutcome">Результат вимірювання:</span>
+      <span id="bob-last" class="res-pill res-minus">—</span>
+    </div>
+    <div class="history-label">
+      <span data-i18n="seqLabel">Послідовність:</span>
+      <span id="bob-count">0</span>
+    </div>
+    <div id="bob-history" class="history-strip"></div>
+  </div>
+
+  <!-- Нижня панель керування -->
+  <div class="bottom-controls">
+    <div class="ctrl-group">
+      <span data-i18n="modelLabel" style="color:#94a3b8; font-weight:600;">Модель:</span>
+      <button id="btn-quantum" class="btn active" data-i18n="modelQuantum">Квантова заплутаність</button>
+      <button id="btn-classical" class="btn" data-i18n="modelClassical">Приховані параметри (λ)</button>
+    </div>
+
+    <div class="ctrl-group">
+      <span>θ<sub>B</sub>: <strong id="val-ang-b">45</strong>°</span>
+      <input type="range" id="slider-b" min="0" max="180" value="45" />
+      <span>θ<sub>B′</sub>: <strong id="val-ang-bp">135</strong>°</span>
+      <input type="range" id="slider-bp" min="0" max="180" value="135" />
+    </div>
+
+    <div class="ctrl-group">
+      <span data-i18n="speedLabel" style="color:#94a3b8; font-weight:600;">Швидкість:</span>
+      <button class="btn speed-btn active" data-speed="1">1×</button>
+      <button class="btn speed-btn" data-speed="3">3×</button>
+      <button class="btn speed-btn" data-speed="8">8×</button>
+      <button id="btn-camera-tour" class="btn" data-i18n="cameraStart">🎥 Автокамера</button>
+      <button id="btn-record" class="btn btn-record">
+        <span class="rec-dot"></span>
+        <span id="record-btn-label" data-i18n="recordStart">Запис відео</span>
+      </button>
+      <button id="btn-reset" class="btn btn-reset" data-i18n="resetBtn">Скинути</button>
+    </div>
+  </div>
+
+  <!-- Three.js (r128) + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    /* =========================================================================
+       1. СЛОВНИК ЛОКАЛІЗАЦІЇ (I18N)
+       Щоб додати мову, додайте новий ключ до словника.
+       Мовою за замовчуванням автоматично стає перша мова у словнику.
+       ========================================================================= */
+    const I18N = {
+      uk: {
+        langName: 'Українська',
+        chshTitle: 'Тест нерівностей Белла (CHSH)',
+        statusWait: 'Набір статистики...',
+        statusQuantum: 'Порушення Белла (S > 2): Квантова нелокальність!',
+        statusClassical: 'У межах класики (S ≤ 2)',
+        pairsCount: 'Пар виміряно',
+        aliceName: 'Київ',
+        bobName: 'Бетельгейзе',
+        qAShort: 'Коте, ти спати хочеш?',
+        qADesc: '+1: Так / −1: Ні',
+        qApShort: 'Коте, ти їсти хочеш?',
+        qApDesc: '+1: Так / −1: Ні',
+        qBShort: 'Питання B (зсув фази)',
+        qBDesc: 'Аналізатор під кутом θB',
+        qBpShort: 'Питання B′ (зсув фази)',
+        qBpDesc: 'Аналізатор під кутом θB′',
+        lastOutcome: 'Відповідь:',
+        seqLabel: 'Послідовність:',
+        modelLabel: 'Природа:',
+        modelQuantum: 'Квантова заплутаність',
+        modelClassical: 'Приховані параметри (λ)',
+        speedLabel: 'Темп:',
+        resetBtn: 'Скидання',
+        recordStart: 'Запис відео',
+        recordStop: 'Стоп і зберегти',
+        cameraStart: '🎥 Автокамера',
+        cameraStop: '⏸ Зупинити камеру',
+        sceneSource: 'ЕПР-ДЖЕРЕЛО |ψ⁻⟩',
+        sceneAlice: 'Київ (A / A′)',
+        sceneBob: 'Бетельгейзе (B / B′)'
+      },
+      en: {
+        langName: 'English',
+        chshTitle: 'Bell Inequality Test (CHSH)',
+        statusWait: 'Collecting statistics...',
+        statusQuantum: 'Bell Violated (S > 2): Quantum Nonlocality!',
+        statusClassical: 'Within Classical Bound (S ≤ 2)',
+        pairsCount: 'Pairs measured',
+        aliceName: 'Researcher A (Left)',
+        bobName: 'Researcher B (Right)',
+        qAShort: 'Is cat sleepy?',
+        qADesc: '+1: awake / −1: sleepy',
+        qApShort: 'Is cat hungry?',
+        qApDesc: '+1: full / −1: hungry',
+        qBShort: 'Question B (phase-shifted)',
+        qBDesc: 'Analyzer rotated by θB',
+        qBpShort: 'Question B′ (phase-shifted)',
+        qBpDesc: 'Analyzer rotated by θB′',
+        lastOutcome: 'Outcome:',
+        seqLabel: 'Sequence:',
+        modelLabel: 'Model:',
+        modelQuantum: 'Quantum Entanglement',
+        modelClassical: 'Hidden Variables (λ)',
+        speedLabel: 'Speed:',
+        resetBtn: 'Reset',
+        recordStart: 'Record Video',
+        recordStop: 'Stop & Save',
+        cameraStart: '🎥 Auto camera',
+        cameraStop: '⏸ Stop camera',
+        sceneSource: 'EPR SOURCE |ψ⁻⟩',
+        sceneAlice: 'ALICE (A / A′)',
+        sceneBob: 'BOB (B / B′)'
+      }
+    };
+
+    /* =========================================================================
+       2. СТАН ЕКСПЕРИМЕНТУ ТА СТАТИСТИКА CHSH
+       ========================================================================= */
+    const DEFAULT_LANG = Object.keys(I18N)[0];
+
+    const STATE = {
+      lang: DEFAULT_LANG,
+      mode: 'quantum', // 'quantum' | 'classical'
+      speed: 1,
+      angleA: 0,
+      angleAp: 90,
+      angleB: 45,
+      angleBp: 135,
+      totalPairs: 0,
+      // Статистика за 4 комбінаціями базисів: [A_idx][B_idx] -> { sum, n }
+      bins: [
+        [{ sum: 0, n: 0 }, { sum: 0, n: 0 }],
+        [{ sum: 0, n: 0 }, { sum: 0, n: 0 }]
+      ],
+      historyA: [],
+      historyB: [],
+      isRecording: false,
+      tourTime: 0,
+      isAutoTour: false
+    };
+
+    /* =========================================================================
+       3. ІНІЦІАЛІЗАЦІЯ 3D-СЦЕНИ THREE.JS
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x060913, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 7.5, 19.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.target.set(0, 1.5, 0);
+      controls.maxPolarAngle = Math.PI / 2 - 0.04;
+
+      // Освітлення
+      scene.add(new THREE.AmbientLight(0x475569, 1.2));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      keyLight.position.set(6, 16, 10);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
+
+      const coreLight = new THREE.PointLight(0x38bdf8, 3.0, 14);
+      coreLight.position.set(0, 2.2, 0);
+      scene.add(coreLight);
+
+      // Підлога лабораторії та сітка
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(70, 70),
+        new THREE.MeshStandardMaterial({ color: 0x090e1c, roughness: 0.75, metalness: 0.25 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(60, 60, 0x1e3a8a, 0x0f172a);
+      grid.position.y = 0.01;
+      scene.add(grid);
+
+      // Створення 3D-табличок (Sprite) для написів безпосередньо у сцені
+      function makeLabelSprite(text, color = '#7dd3fc') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(5.2, 1.3, 1);
+
+        sprite.userData.updateText = (newText) => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = 'rgba(10, 15, 30, 0.78)';
+          ctx.beginPath();
+          ctx.roundRect(16, 20, 480, 88, 22);
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 34px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(newText, 256, 65);
+          tex.needsUpdate = true;
+        };
+        sprite.userData.updateText(text);
+        return sprite;
+      }
+
+      const labelSource = makeLabelSprite(I18N[DEFAULT_LANG].sceneSource, '#38bdf8');
+      labelSource.position.set(0, 4.8, 0);
+      scene.add(labelSource);
+
+      const labelAlice = makeLabelSprite(I18N[DEFAULT_LANG].sceneAlice, '#38bdf8');
+      labelAlice.position.set(-9.5, 4.4, 0);
+      scene.add(labelAlice);
+
+      const labelBob = makeLabelSprite(I18N[DEFAULT_LANG].sceneBob, '#f472b6');
+      labelBob.position.set(9.5, 4.4, 0);
+      scene.add(labelBob);
+
+      // Центральна лабораторія (джерело ЕПР)
+// Центральна лабораторія — оптичне джерело заплутаних фотонів
+const labGroup = new THREE.Group();
+
+const sourceMetal = new THREE.MeshStandardMaterial({
+  color: 0x263b55,
+  metalness: 0.85,
+  roughness: 0.22
+});
+
+const sourceDark = new THREE.MeshStandardMaterial({
+  color: 0x101d30,
+  metalness: 0.75,
+  roughness: 0.28
+});
+
+const sourceGold = new THREE.MeshStandardMaterial({
+  color: 0xc99b56,
+  metalness: 0.82,
+  roughness: 0.2
+});
+
+// Масивна основа установки
+const pedestal = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.75, 2.05, 0.48, 64),
+  sourceMetal
+);
+pedestal.position.y = 0.26;
+pedestal.castShadow = true;
+pedestal.receiveShadow = true;
+labGroup.add(pedestal);
+
+// Верхня платформа
+const topPlate = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.52, 1.72, 0.16, 64),
+  sourceDark
+);
+topPlate.position.y = 0.57;
+labGroup.add(topPlate);
+
+// Металеве кільце на основі
+const baseRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.67, 0.045, 12, 80),
+  sourceGold
+);
+baseRing.rotation.x = Math.PI / 2;
+baseRing.position.y = 0.62;
+labGroup.add(baseRing);
+
+// Центральна оптична камера
+const chamber = new THREE.Mesh(
+  new THREE.SphereGeometry(1.0, 48, 32),
+  new THREE.MeshPhysicalMaterial({
+    color: 0x65cfff,
+    metalness: 0.2,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.13,
+    side: THREE.DoubleSide
+  })
+);
+chamber.position.y = 2.1;
+labGroup.add(chamber);
+
+// Внутрішній світний нелінійний кристал
+const crystal = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(0.68, 1),
+  new THREE.MeshStandardMaterial({
+    color: 0x52cfff,
+    emissive: 0x087fcf,
+    emissiveIntensity: 2.0,
+    metalness: 0.25,
+    roughness: 0.16
+  })
+);
+crystal.position.y = 2.1;
+crystal.castShadow = true;
+labGroup.add(crystal);
+
+// Декоративні оптичні грані кристала
+const crystalWire = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(0.75, 1),
+  new THREE.MeshBasicMaterial({
+    color: 0xa8eaff,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.36
+  })
+);
+crystalWire.position.copy(crystal.position);
+labGroup.add(crystalWire);
+
+// Світні кільця навколо камери
+const ring1 = new THREE.Mesh(
+  new THREE.TorusGeometry(1.27, 0.035, 16, 96),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+);
+ring1.position.y = 2.1;
+labGroup.add(ring1);
+
+const ring2 = new THREE.Mesh(
+  new THREE.TorusGeometry(1.08, 0.027, 16, 96),
+  new THREE.MeshBasicMaterial({ color: 0xf472b6 })
+);
+ring2.position.y = 2.1;
+ring2.rotation.x = Math.PI / 3;
+labGroup.add(ring2);
+
+// Тонке внутрішнє кільце
+const innerRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.84, 0.016, 8, 80),
+  new THREE.MeshBasicMaterial({
+    color: 0xc4f1ff,
+    transparent: true,
+    opacity: 0.7
+  })
+);
+innerRing.position.y = 2.1;
+innerRing.rotation.x = Math.PI / 2;
+labGroup.add(innerRing);
+
+// Два симетричні фотонні виходи
+function addPhotonPort(side, color) {
+  const port = new THREE.Group();
+
+  const barrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.31, 0.55, 32),
+    sourceMetal
+  );
+  barrel.rotation.z = Math.PI / 2;
+  port.add(barrel);
+
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.09, 32),
+    sourceGold
+  );
+  collar.rotation.z = Math.PI / 2;
+  collar.position.x = -side * 0.2;
+  port.add(collar);
+
+  const lens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.07, 32),
+    new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.85
+    })
+  );
+  lens.rotation.z = Math.PI / 2;
+  lens.position.x = side * 0.29;
+  port.add(lens);
+
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 20, 20),
+    new THREE.MeshBasicMaterial({ color })
+  );
+  glow.position.x = side * 0.35;
+  port.add(glow);
+
+  port.position.set(side * 1.48, 2.1, 0);
+  labGroup.add(port);
+
+  // Світловий канал від кристала до виходу
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 1.05, 12),
+    new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.55
+    })
+  );
+  beam.rotation.z = Math.PI / 2;
+  beam.position.set(side * 0.87, 2.1, 0);
+  labGroup.add(beam);
+
+  const portLight = new THREE.PointLight(color, 1.2, 4);
+  portLight.position.set(side * 1.55, 2.1, 0);
+  labGroup.add(portLight);
+}
+
+addPhotonPort(-1, 0x38bdf8);
+addPhotonPort(1, 0xf472b6);
+
+// Додаткове підсвічування центральної камери
+const sourceGlow = new THREE.PointLight(0x38bdf8, 2.8, 8);
+sourceGlow.position.set(0, 2.4, 0);
+labGroup.add(sourceGlow);
+
+scene.add(labGroup);
+
+      // Повітряні напрямні конвеєра (ліворуч і праворуч)
+      const railMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.6 });
+      [-1.1, 1.1].forEach(zOff => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(20, 0.05, 0.06), railMat);
+        rail.position.set(0, 1.35, zOff);
+        scene.add(rail);
+      });
+
+      // Станції дослідників (Аліса ліворуч x = -9.5, Боб праворуч x = +9.5)
+// Реалістичні стилізовані дослідники та лабораторні станції
+function createObserverStation(xPos, accentColor) {
+  const group = new THREE.Group();
+  group.position.set(xPos, 0, 0);
+
+  const isLeft = xPos < 0;
+  const personX = isLeft ? -1.12 : 1.12;
+
+  // Матеріали лабораторного столу
+  const deskMat = new THREE.MeshStandardMaterial({
+    color: 0x15263b,
+    metalness: 0.65,
+    roughness: 0.3
+  });
+
+  const deskTopMat = new THREE.MeshStandardMaterial({
+    color: 0x30445e,
+    metalness: 0.72,
+    roughness: 0.23
+  });
+
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: accentColor,
+    emissive: accentColor,
+    emissiveIntensity: 0.45,
+    metalness: 0.4,
+    roughness: 0.25
+  });
+
+  // Стільниця
+  const deskTop = new THREE.Mesh(
+    new THREE.BoxGeometry(3.25, 0.17, 3.35),
+    deskTopMat
+  );
+  deskTop.position.set(0, 0.98, 0);
+  deskTop.castShadow = true;
+  deskTop.receiveShadow = true;
+  group.add(deskTop);
+
+  // Передня панель столу
+  const deskFront = new THREE.Mesh(
+    new THREE.BoxGeometry(3.1, 0.58, 0.16),
+    deskMat
+  );
+  deskFront.position.set(0, 0.65, 1.57);
+  group.add(deskFront);
+
+  // Опори
+  for (const x of [-1.43, 1.43]) {
+    for (const z of [-1.42, 1.42]) {
+      const leg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.98, 0.18),
+        deskMat
+      );
+      leg.position.set(x, 0.48, z);
+      group.add(leg);
+    }
+  }
+
+  // Декоративна світлова смуга на передній панелі
+  const frontStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(2.65, 0.035, 0.025),
+    new THREE.MeshBasicMaterial({ color: accentColor })
+  );
+  frontStrip.position.set(0, 0.48, 1.66);
+  group.add(frontStrip);
+
+  // Невеликі світні індикатори на панелі
+  for (let i = 0; i < 5; i++) {
+    const indicator = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 12, 12),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? accentColor : 0x94a3b8
+      })
+    );
+    indicator.position.set(-0.8 + i * 0.4, 0.68, 1.665);
+    group.add(indicator);
+  }
+
+  // Поворотний диск-аналізатор
+  const dial = new THREE.Group();
+  dial.position.set(0, 1.15, 0);
+
+  const dialBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.1, 1.1, 0.1, 48),
+    new THREE.MeshStandardMaterial({
+      color: 0x17283c,
+      metalness: 0.85,
+      roughness: 0.2
+    })
+  );
+  dial.add(dialBase);
+
+  const dialRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.91, 0.035, 12, 64),
+    accentMat
+  );
+  dialRing.rotation.x = Math.PI / 2;
+  dialRing.position.y = 0.07;
+  dial.add(dialRing);
+
+  const pointer = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.09, 1.65),
+    new THREE.MeshStandardMaterial({
+      color: accentColor,
+      emissive: accentColor,
+      emissiveIntensity: 0.55,
+      metalness: 0.3,
+      roughness: 0.22
+    })
+  );
+  pointer.position.y = 0.105;
+  dial.add(pointer);
+
+  // Центральна металева втулка
+  const dialHub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.14, 0.13, 32),
+    new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      metalness: 0.9,
+      roughness: 0.17
+    })
+  );
+  dialHub.position.y = 0.12;
+  dial.add(dialHub);
+
+  group.add(dial);
+
+  // Матеріали дослідника
+  const coatMat = new THREE.MeshStandardMaterial({
+    color: 0xe6edf5,
+    roughness: 0.58
+  });
+
+  const coatShadeMat = new THREE.MeshStandardMaterial({
+    color: 0xb8c8d8,
+    roughness: 0.65
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: isLeft ? 0xe9b99b : 0xc88f70,
+    roughness: 0.72
+  });
+
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: isLeft ? 0x49302d : 0x182536,
+    roughness: 0.82
+  });
+
+  const shirtMat = new THREE.MeshStandardMaterial({
+    color: isLeft ? 0x8cb8d0 : 0x455d79,
+    roughness: 0.7
+  });
+
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: 0x17202d,
+    roughness: 0.55
+  });
+
+  const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.4
+  });
+
+  // Допоміжна функція для рук
+  function addLimb(start, end, radius, material) {
+    const a = new THREE.Vector3(...start);
+    const b = new THREE.Vector3(...end);
+    const direction = b.clone().sub(a);
+
+    const limb = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        radius * 0.82,
+        radius,
+        direction.length(),
+        18
+      ),
+      material
+    );
+
+    limb.position.copy(a).add(b).multiplyScalar(0.5);
+    limb.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      direction.normalize()
+    );
+
+    limb.castShadow = true;
+    group.add(limb);
+    return limb;
+  }
+
+  // Тулуб дослідника в лабораторному халаті
+  const torso = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 32, 28),
+    coatMat
+  );
+  torso.scale.set(0.63, 0.9, 0.43);
+  torso.position.set(personX, 1.83, -0.62);
+  torso.castShadow = true;
+  group.add(torso);
+
+  // Внутрішня частина сорочки
+  const shirt = new THREE.Mesh(
+    new THREE.BoxGeometry(0.29, 0.67, 0.035),
+    shirtMat
+  );
+  shirt.position.set(personX, 1.83, -0.19);
+  group.add(shirt);
+
+  // Лацкани халата
+  for (const side of [-1, 1]) {
+    const lapel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.53, 0.045),
+      coatShadeMat
+    );
+    lapel.position.set(
+      personX + side * 0.17,
+      2.08,
+      -0.15
+    );
+    lapel.rotation.z = side * 0.23;
+    group.add(lapel);
+  }
+
+  // Ґудзики халата
+  for (let i = 0; i < 3; i++) {
+    const button = new THREE.Mesh(
+      new THREE.SphereGeometry(0.027, 12, 12),
+      sourceGold
+    );
+    button.position.set(personX, 1.72 + i * 0.19, -0.14);
+    group.add(button);
+  }
+
+  // Плечі, рукави та кисті рук
+  for (const side of [-1, 1]) {
+    addLimb(
+      [personX + side * 0.33, 2.16, -0.55],
+      [personX + side * 0.42, 1.62, -0.02],
+      0.16,
+      coatMat
+    );
+
+    addLimb(
+      [personX + side * 0.42, 1.62, -0.02],
+      [personX + side * 0.34, 1.19, 0.43],
+      0.135,
+      coatMat
+    );
+
+    const hand = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115, 20, 16),
+      skinMat
+    );
+    hand.scale.set(0.85, 0.65, 1.1);
+    hand.position.set(personX + side * 0.34, 1.17, 0.47);
+    group.add(hand);
+  }
+
+  // Шия
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.14, 0.3, 24),
+    skinMat
+  );
+  neck.position.set(personX, 2.48, -0.62);
+  group.add(neck);
+
+  // Голова
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.34, 40, 32),
+    skinMat
+  );
+  head.scale.set(0.91, 1.08, 0.94);
+  head.position.set(personX, 2.79, -0.62);
+  head.castShadow = true;
+  group.add(head);
+
+  // Волосся
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.345, 32, 24),
+    hairMat
+  );
+  hairCap.scale.set(
+    isLeft ? 1.06 : 1.0,
+    0.59,
+    1.0
+  );
+  hairCap.position.set(personX, 2.97, -0.65);
+  group.add(hairCap);
+
+  // Пасма волосся з боків
+  for (const side of [-1, 1]) {
+    const lock = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 20, 20),
+      hairMat
+    );
+    lock.scale.set(
+      isLeft ? 0.86 : 0.65,
+      isLeft ? 1.65 : 0.95,
+      0.8
+    );
+    lock.position.set(
+      personX + side * 0.28,
+      isLeft ? 2.73 : 2.83,
+      -0.59
+    );
+    group.add(lock);
+  }
+
+  // Чубчик
+  const fringe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 24, 18),
+    hairMat
+  );
+  fringe.scale.set(1.1, 0.48, 0.65);
+  fringe.position.set(personX, 2.91, -0.36);
+  group.add(fringe);
+
+  // Вуха
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 20, 16),
+      skinMat
+    );
+    ear.scale.set(0.65, 1.0, 0.6);
+    ear.position.set(personX + side * 0.31, 2.77, -0.61);
+    group.add(ear);
+  }
+
+  // Очі та зіниці
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.057, 20, 16),
+      whiteMat
+    );
+    eye.scale.set(1, 0.78, 0.48);
+    eye.position.set(personX + side * 0.115, 2.81, -0.315);
+    group.add(eye);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.027, 16, 16),
+      darkMat
+    );
+    pupil.position.set(personX + side * 0.115, 2.81, -0.286);
+    group.add(pupil);
+
+    const brow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.115, 0.025, 0.025),
+      hairMat
+    );
+    brow.position.set(personX + side * 0.115, 2.9, -0.31);
+    brow.rotation.z = side * 0.08;
+    group.add(brow);
+  }
+
+  // Ніс
+  const nose = new THREE.Mesh(
+    new THREE.SphereGeometry(0.052, 16, 16),
+    skinMat
+  );
+  nose.scale.set(0.72, 0.8, 0.68);
+  nose.position.set(personX, 2.72, -0.29);
+  group.add(nose);
+
+  // Окуляри в лівого дослідника
+  if (isLeft) {
+    for (const side of [-1, 1]) {
+      const frame = new THREE.Mesh(
+        new THREE.TorusGeometry(0.085, 0.012, 8, 28),
+        darkMat
+      );
+      frame.position.set(personX + side * 0.115, 2.81, -0.245);
+      group.add(frame);
+    }
+
+    const bridge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.07, 0.014, 0.016),
+      darkMat
+    );
+    bridge.position.set(personX, 2.81, -0.245);
+    group.add(bridge);
+  }
+
+  // Легка виразна усмішка
+  const smileCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(personX - 0.055, 2.66, -0.305),
+    new THREE.Vector3(personX, 2.645, -0.315),
+    new THREE.Vector3(personX + 0.055, 2.66, -0.305)
+  ]);
+
+  const smile = new THREE.Mesh(
+    new THREE.TubeGeometry(smileCurve, 12, 0.009, 6, false),
+    darkMat
+  );
+  group.add(smile);
+
+  scene.add(group);
+
+  return { group, dial };
+}
+
+      const aliceStation = createObserverStation(-9.5, 0x38bdf8);
+      const bobStation = createObserverStation(9.5, 0xf472b6);
+
+      /* =======================================================================
+         4. СТВОРЕННЯ КОРОБКИ З КОТОМ ШРЕДІНГЕРА (ЖИВИЙ +1 / СОННИЙ -1)
+         ======================================================================= */
+/* ============================================================
+   Коробка з деталізованим котом
+   Інтерфейс функції збережено для наявної анімації.
+   ============================================================ */
+
+function createCatBox() {
+  const root = new THREE.Group();
+
+  // Матеріали корпусу
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: 0x17283e,
+    metalness: 0.72,
+    roughness: 0.24
+  });
+
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0x59728d,
+    metalness: 0.85,
+    roughness: 0.2
+  });
+
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x60c8ed,
+    metalness: 0.25,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.13
+  });
+
+  // Основний корпус
+  const boxBody = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.82, 1.2),
+    baseMat
+  );
+  boxBody.position.y = 0.42;
+  boxBody.castShadow = true;
+  boxBody.receiveShadow = true;
+  root.add(boxBody);
+
+  // Верхня металева рамка
+  const topFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(1.27, 0.09, 1.27),
+    trimMat
+  );
+  topFrame.position.y = 0.85;
+  root.add(topFrame);
+
+  // Світні контури
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(
+      new THREE.BoxGeometry(1.29, 0.91, 1.29)
+    ),
+    new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.95
+    })
+  );
+  edges.position.y = 0.45;
+  root.add(edges);
+
+  // Чотири металеві кутові елементи
+  for (const x of [-0.56, 0.56]) {
+    for (const z of [-0.56, 0.56]) {
+      const post = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, 0.83, 0.075),
+        trimMat
+      );
+      post.position.set(x, 0.43, z);
+      root.add(post);
+    }
+  }
+
+  // Передня напівпрозора панель
+  const frontGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.94, 0.54, 0.025),
+    glassMat
+  );
+  frontGlass.position.set(0, 0.46, 0.613);
+  root.add(frontGlass);
+
+  // Декоративне підсвічування передньої панелі
+  const frontLight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.82, 0.025, 0.025),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.85
+    })
+  );
+  frontLight.position.set(0, 0.15, 0.63);
+  root.add(frontLight);
+
+  // Кришка на шарнірі — рух керується наявною анімацією
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.9, -0.6);
+
+  const lid = new THREE.Mesh(
+    new THREE.BoxGeometry(1.29, 0.14, 1.29),
+    new THREE.MeshStandardMaterial({
+      color: 0x263d58,
+      metalness: 0.82,
+      roughness: 0.2
+    })
+  );
+  lid.position.set(0, 0.06, 0.6);
+  lid.castShadow = true;
+  lidPivot.add(lid);
+
+  // Світний знак на кришці
+  const lidMark = new THREE.Mesh(
+    new THREE.TorusGeometry(0.22, 0.018, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+  );
+  lidMark.position.set(0, 0.14, 0.6);
+  lidPivot.add(lidMark);
+
+  root.add(lidPivot);
+
+  // Група кота
+  const catGroup = new THREE.Group();
+  catGroup.position.set(0, 0.55, 0);
+  catGroup.visible = false;
+
+  // Основне хутро — його колір змінюватиметься під час вимірювання
+  const catMat = new THREE.MeshStandardMaterial({
+    color: 0xd4e3ec,
+    emissive: 0x17212f,
+    emissiveIntensity: 0.18,
+    roughness: 0.88
+  });
+
+  const muzzleMat = new THREE.MeshStandardMaterial({
+    color: 0xf0e2d1,
+    roughness: 0.9
+  });
+
+  const innerEarMat = new THREE.MeshStandardMaterial({
+    color: 0xd98d9b,
+    roughness: 0.8
+  });
+
+  const noseMat = new THREE.MeshStandardMaterial({
+    color: 0xe78a9c,
+    roughness: 0.65
+  });
+
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.25
+  });
+
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0x183044,
+    roughness: 0.18
+  });
+
+  const pupilMat = new THREE.MeshStandardMaterial({
+    color: 0x050b12,
+    roughness: 0.12
+  });
+
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xd7aa62,
+    metalness: 0.65,
+    roughness: 0.27
+  });
+
+  // Допоміжна функція для плавних ліній
+  function makeCatTube(points, radius, material) {
+    const curve = new THREE.CatmullRomCurve3(
+      points.map(p => new THREE.Vector3(p[0], p[1], p[2]))
+    );
+
+    return new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 24, radius, 8, false),
+      material
+    );
+  }
+
+  // Тулуб
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 32, 24),
+    catMat
+  );
+  body.scale.set(1.12, 0.88, 0.95);
+  body.position.set(0, 0.23, -0.04);
+  catGroup.add(body);
+
+  // Голова
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 40, 32),
+    catMat
+  );
+  head.scale.set(1.02, 0.93, 0.94);
+  head.position.set(0, 0.56, 0.17);
+  catGroup.add(head);
+
+  // Вуха
+  const earGeo = new THREE.ConeGeometry(0.135, 0.29, 4);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(earGeo, catMat);
+    ear.position.set(side * 0.205, 0.79, 0.11);
+    ear.rotation.z = -side * 0.17;
+    catGroup.add(ear);
+
+    const innerEar = new THREE.Mesh(
+      new THREE.ConeGeometry(0.073, 0.19, 4),
+      innerEarMat
+    );
+    innerEar.position.set(side * 0.205, 0.795, 0.18);
+    innerEar.rotation.z = -side * 0.17;
+    catGroup.add(innerEar);
+  }
+
+  // Щічки та мордочка
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(
+      new THREE.SphereGeometry(0.105, 20, 18),
+      muzzleMat
+    );
+    cheek.scale.set(1.1, 0.78, 0.65);
+    cheek.position.set(side * 0.09, 0.46, 0.415);
+    catGroup.add(cheek);
+  }
+
+  // Ніс
+  const nose = new THREE.Mesh(
+    new THREE.SphereGeometry(0.043, 16, 16),
+    noseMat
+  );
+  nose.scale.set(1.15, 0.8, 0.65);
+  nose.position.set(0, 0.485, 0.47);
+  catGroup.add(nose);
+
+  // Очі
+  for (const side of [-1, 1]) {
+    const eyeWhite = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 24, 20),
+      eyeWhiteMat
+    );
+    eyeWhite.scale.set(1.0, 1.1, 0.46);
+    eyeWhite.position.set(side * 0.12, 0.61, 0.415);
+    catGroup.add(eyeWhite);
+
+    const iris = new THREE.Mesh(
+      new THREE.SphereGeometry(0.049, 20, 20),
+      eyeMat
+    );
+    iris.scale.set(1.0, 1.0, 0.5);
+    iris.position.set(side * 0.12, 0.61, 0.451);
+    catGroup.add(iris);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.027, 16, 16),
+      pupilMat
+    );
+    pupil.scale.set(0.8, 1.1, 0.55);
+    pupil.position.set(side * 0.12, 0.61, 0.474);
+    catGroup.add(pupil);
+
+    const eyeHighlight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.014, 10, 10),
+      eyeWhiteMat
+    );
+    eyeHighlight.position.set(side * 0.105, 0.632, 0.49);
+    catGroup.add(eyeHighlight);
+  }
+
+  // Рот
+  catGroup.add(
+    makeCatTube(
+      [
+        [0, 0.45, 0.47],
+        [-0.015, 0.415, 0.48],
+        [-0.06, 0.405, 0.465]
+      ],
+      0.009,
+      eyeMat
+    )
+  );
+
+  catGroup.add(
+    makeCatTube(
+      [
+        [0, 0.45, 0.47],
+        [0.015, 0.415, 0.48],
+        [0.06, 0.405, 0.465]
+      ],
+      0.009,
+      eyeMat
+    )
+  );
+
+  // Вуса
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const y = 0.455 + (i - 1) * 0.045;
+
+      catGroup.add(
+        makeCatTube(
+          [
+            [side * 0.14, y, 0.41],
+            [side * 0.31, y + (i - 1) * 0.018, 0.39],
+            [side * 0.43, y + (i - 1) * 0.04, 0.35]
+          ],
+          0.006,
+          muzzleMat
+        )
+      );
+    }
+  }
+
+  // Передні лапи
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115, 24, 20),
+      catMat
+    );
+    leg.scale.set(0.78, 1.2, 0.9);
+    leg.position.set(side * 0.19, 0.095, 0.14);
+    catGroup.add(leg);
+
+    const paw = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115, 24, 20),
+      muzzleMat
+    );
+    paw.scale.set(1.0, 0.64, 1.05);
+    paw.position.set(side * 0.19, 0.075, 0.22);
+    catGroup.add(paw);
+  }
+
+  // Задні лапи
+  for (const side of [-1, 1]) {
+    const hindPaw = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 20, 18),
+      catMat
+    );
+    hindPaw.scale.set(1.2, 0.7, 1.0);
+    hindPaw.position.set(side * 0.25, 0.11, -0.13);
+    catGroup.add(hindPaw);
+  }
+
+  // Пухнастий хвіст
+  const tail = makeCatTube(
+    [
+      [0.25, 0.2, -0.2],
+      [0.43, 0.24, -0.33],
+      [0.49, 0.43, -0.34],
+      [0.43, 0.61, -0.28],
+      [0.29, 0.66, -0.22]
+    ],
+    0.065,
+    catMat
+  );
+  catGroup.add(tail);
+
+  // Нашийник
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.155, 0.025, 10, 32),
+    collarMat
+  );
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 0.33, 0.13);
+  catGroup.add(collar);
+
+  // Маленький медальйон
+  const tag = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 16, 16),
+    collarMat
+  );
+  tag.position.set(0, 0.29, 0.29);
+  catGroup.add(tag);
+
+  root.add(catGroup);
+
+  return { root, lidPivot, catGroup, catMat, edges };
+}
+      /* =======================================================================
+         5. ФІЗИКА КВАНТОВОЇ ЗАПЛУТАНОСТІ ТА ЛОКАЛЬНИХ ПРИХОВАНИХ ПАРАМЕТРІВ
+         ======================================================================= */
+      function samplePairOutcomes(idxA, idxB) {
+        const thetaA = (idxA === 0 ? STATE.angleA : STATE.angleAp) * Math.PI / 180;
+        const thetaB = (idxB === 0 ? STATE.angleB : STATE.angleBp) * Math.PI / 180;
+
+        if (STATE.mode === 'quantum') {
+          // Синглетний стан |ψ⁻⟩: E(a, b) = -cos(θA - θB)
+          // P(A = +1) = 0.5, P(B = +1 | A) = (1 - A * cos(θA - θB)) / 2
+          const resA = Math.random() < 0.5 ? 1 : -1;
+          const corr = -Math.cos(thetaA - thetaB);
+          const pBSame = (1 + corr) / 2;
+          const resB = Math.random() < pBSame ? resA : -resA;
+          return { resA, resB };
+        } else {
+          // Класична модель із прихованою змінною λ ∈ [0, 2π)
+          // Детерміновані антикорельовані проєкції: A(λ) = sign(cos(θA - λ)), B(λ) = -sign(cos(θB - λ))
+          const lambda = Math.random() * Math.PI * 2;
+          const resA = Math.cos(thetaA - lambda) >= 0 ? 1 : -1;
+          const resB = Math.cos(thetaB - lambda) >= 0 ? -1 : 1;
+          return { resA, resB };
+        }
+      }
+
+      // Активні пари, що рухаються конвеєром
+      const activePairs = [];
+      let spawnTimer = 0;
+
+      function spawnPair() {
+        const idxA = Math.random() < 0.5 ? 0 : 1;
+        const idxB = Math.random() < 0.5 ? 0 : 1;
+        const { resA, resB } = samplePairOutcomes(idxA, idxB);
+
+        const boxA = createCatBox();
+        const boxB = createCatBox();
+        boxA.root.position.set(-0.6, 1.4, 0);
+        boxB.root.position.set(0.6, 1.4, 0);
+        scene.add(boxA.root);
+        scene.add(boxB.root);
+
+        // Промінь квантової заплутаності між коробками
+        const linkGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-0.6, 1.85, 0),
+          new THREE.Vector3(0.6, 1.85, 0)
+        ]);
+        const linkMat = new THREE.LineBasicMaterial({
+          color: STATE.mode === 'quantum' ? 0x38bdf8 : 0xf59e0b,
+          transparent: true,
+          opacity: 0.85
+        });
+        const linkLine = new THREE.Line(linkGeo, linkMat);
+        scene.add(linkLine);
+
+        activePairs.push({
+          progress: 0, // 0 -> 1 (шлях від центру до столів x = ±9.5), > 1 (відкривання та завершення)
+          measured: false,
+          idxA,
+          idxB,
+          resA,
+          resB,
+          boxA,
+          boxB,
+          linkLine
+        });
+      }
+
+      /* =======================================================================
+         6. ОНОВЛЕННЯ СТАТИСТИКИ, ПОХИБКИ 1σ ТА ІНТЕРФЕЙСУ
+         ======================================================================= */
+      function updateStatsUI() {
+        const keys = [
+          { i: 0, j: 0, el: 'e-ab' },
+          { i: 0, j: 1, el: 'e-abp' },
+          { i: 1, j: 0, el: 'e-apb' },
+          { i: 1, j: 1, el: 'e-apbp' }
+        ];
+
+        const E = [[0, 0], [0, 0]];
+        let varS = 0;
+        let readyBins = 0;
+
+        keys.forEach(({ i, j, el }) => {
+          const bin = STATE.bins[i][j];
+          if (bin.n > 0) {
+            const mean = bin.sum / bin.n;
+            E[i][j] = mean;
+            document.getElementById(el).textContent = mean.toFixed(2);
+            // Дисперсія вибіркового середнього корелятора: (1 - E^2) / N
+            varS += Math.max(0.0001, (1 - mean * mean) / bin.n);
+            readyBins++;
+          } else {
+            document.getElementById(el).textContent = '0.00';
+          }
+        });
+
+        // CHSH: S = |E(A,B) - E(A,B') + E(A',B) + E(A',B')|
+        const S = Math.abs(E[0][0] - E[0][1] + E[1][0] + E[1][1]);
+        const sigmaS = readyBins === 4 ? Math.sqrt(varS) : 0;
+
+        document.getElementById('s-val').textContent = S.toFixed(3);
+        document.getElementById('s-err').textContent = sigmaS.toFixed(3);
+        document.getElementById('total-pairs').textContent = STATE.totalPairs;
+
+        // Шкала прогресу (максимум 3.0)
+        const pct = Math.min(100, (S / 3.0) * 100);
+        const lowPct = Math.max(0, ((S - sigmaS) / 3.0) * 100);
+        const highPct = Math.min(100, ((S + sigmaS) / 3.0) * 100);
+        document.getElementById('scale-fill').style.width = `${pct}%`;
+        const band = document.getElementById('scale-sigma');
+        band.style.left = `${lowPct}%`;
+        band.style.width = `${Math.max(0, highPct - lowPct)}%`;
+
+        // Стан порушення нерівності Белла
+        const statusEl = document.getElementById('s-status');
+        const dict = I18N[STATE.lang];
+        if (STATE.totalPairs < 16 || readyBins < 4) {
+          statusEl.className = 's-status status-wait';
+          statusEl.textContent = dict.statusWait;
+        } else if (S > 2.0) {
+          statusEl.className = 's-status status-quantum';
+          statusEl.textContent = dict.statusQuantum;
+        } else {
+          statusEl.className = 's-status status-classical';
+          statusEl.textContent = dict.statusClassical;
+        }
+      }
+
+      function recordMeasurement(pair) {
+        STATE.totalPairs++;
+        const bin = STATE.bins[pair.idxA][pair.idxB];
+        bin.sum += pair.resA * pair.resB;
+        bin.n += 1;
+
+        // Підсвічування активних запитань
+        document.getElementById('q-a').classList.toggle('active-a', pair.idxA === 0);
+        document.getElementById('q-ap').classList.toggle('active-a', pair.idxA === 1);
+        document.getElementById('q-b').classList.toggle('active-b', pair.idxB === 0);
+        document.getElementById('q-bp').classList.toggle('active-b', pair.idxB === 1);
+
+        const angA = pair.idxA === 0 ? STATE.angleA : STATE.angleAp;
+        const angB = pair.idxB === 0 ? STATE.angleB : STATE.angleBp;
+        document.getElementById('alice-angle-badge').textContent = `θ = ${angA}°`;
+        document.getElementById('bob-angle-badge').textContent = `θ = ${angB}°`;
+
+        // Обертання 3D-аналізаторів на столах
+        aliceStation.dial.rotation.y = (angA * Math.PI) / 180;
+        bobStation.dial.rotation.y = (angB * Math.PI) / 180;
+
+        // Відображення останнього результату (+1 / -1)
+        const elA = document.getElementById('alice-last');
+        elA.textContent = pair.resA > 0 ? '+1' : '-1';
+        elA.className = `res-pill ${pair.resA > 0 ? 'res-plus' : 'res-minus'}`;
+
+        const elB = document.getElementById('bob-last');
+        elB.textContent = pair.resB > 0 ? '+1' : '-1';
+        elB.className = `res-pill ${pair.resB > 0 ? 'res-plus' : 'res-minus'}`;
+
+        // Стрічка історії (зберігаємо останні 60 значень)
+        STATE.historyA.unshift(pair.resA);
+        STATE.historyB.unshift(pair.resB);
+        if (STATE.historyA.length > 60) STATE.historyA.pop();
+        if (STATE.historyB.length > 60) STATE.historyB.pop();
+
+        document.getElementById('alice-count').textContent = STATE.totalPairs;
+        document.getElementById('bob-count').textContent = STATE.totalPairs;
+
+        const renderStrip = (id, arr) => {
+          document.getElementById(id).innerHTML = arr
+            .map(v => `<span class="tok ${v > 0 ? 'tok-1' : 'tok-m1'}">${v > 0 ? '1' : '-1'}</span>`)
+            .join('');
+        };
+        renderStrip('alice-history', STATE.historyA);
+        renderStrip('bob-history', STATE.historyB);
+
+        updateStatsUI();
+      }
+
+      /* =======================================================================
+         7. ЛОКАЛІЗАЦІЯ, ЕЛЕМЕНТИ КЕРУВАННЯ ТА ЗАПИС ВІДЕО
+         ======================================================================= */
+      function applyLanguage(lang) {
+        if (!I18N[lang]) return;
+        STATE.lang = lang;
+        const dict = I18N[lang];
+        document.getElementById('current-lang-label').textContent = dict.langName;
+
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key]) el.textContent = dict[key];
+        });
+
+        document.getElementById('record-btn-label').textContent =
+          STATE.isRecording ? dict.recordStop : dict.recordStart;
+        cameraTourBtn.textContent = dict[STATE.isAutoTour ? 'cameraStop' : 'cameraStart'];
+
+        document.querySelectorAll('.lang-option').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.lang === lang);
+        });
+
+        labelSource.userData.updateText(dict.sceneSource);
+        labelAlice.userData.updateText(dict.sceneAlice);
+        labelBob.userData.updateText(dict.sceneBob);
+        updateStatsUI();
+      }
+
+      const langBtn = document.getElementById('lang-btn');
+      const langDropdown = document.getElementById('lang-dropdown');
+      langDropdown.innerHTML = Object.entries(I18N).map(([code, dict]) =>
+        `<button class="lang-option" data-lang="${code}"><span>${dict.langName}</span><span>${code.toUpperCase()}</span></button>`
+      ).join('');
+      langBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        langDropdown.classList.toggle('open');
+      });
+      window.addEventListener('click', () => langDropdown.classList.remove('open'));
+
+      document.querySelectorAll('.lang-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyLanguage(btn.dataset.lang);
+          langDropdown.classList.remove('open');
+        });
+      });
+
+
+      function resetExperiment() {
+        STATE.totalPairs = 0;
+        STATE.bins = [[{ sum: 0, n: 0 }, { sum: 0, n: 0 }], [{ sum: 0, n: 0 }, { sum: 0, n: 0 }]];
+        STATE.historyA = [];
+        STATE.historyB = [];
+        document.getElementById('alice-history').innerHTML = '';
+        document.getElementById('bob-history').innerHTML = '';
+        document.getElementById('alice-count').textContent = '0';
+        document.getElementById('bob-count').textContent = '0';
+        updateStatsUI();
+      }
+
+      document.getElementById('btn-quantum').addEventListener('click', () => {
+        STATE.mode = 'quantum';
+        document.getElementById('btn-quantum').classList.add('active');
+        document.getElementById('btn-classical').classList.remove('active');
+        resetExperiment();
+      });
+
+      document.getElementById('btn-classical').addEventListener('click', () => {
+        STATE.mode = 'classical';
+        document.getElementById('btn-classical').classList.add('active');
+        document.getElementById('btn-quantum').classList.remove('active');
+        resetExperiment();
+      });
+
+      document.getElementById('slider-b').addEventListener('input', (e) => {
+        STATE.angleB = Number(e.target.value);
+        document.getElementById('val-ang-b').textContent = STATE.angleB;
+        document.getElementById('lbl-ang-b').textContent = STATE.angleB;
+        resetExperiment();
+      });
+
+      document.getElementById('slider-bp').addEventListener('input', (e) => {
+        STATE.angleBp = Number(e.target.value);
+        document.getElementById('val-ang-bp').textContent = STATE.angleBp;
+        document.getElementById('lbl-ang-bp').textContent = STATE.angleBp;
+        resetExperiment();
+      });
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          STATE.speed = Number(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', resetExperiment);
+
+      // Автоматична кінематографічна камера доступна незалежно від запису.
+      const cameraTourBtn = document.getElementById('btn-camera-tour');
+      // Застосовуємо першу мову зі словника як мову за замовчуванням.
+      applyLanguage(DEFAULT_LANG);
+      function setCameraTour(enabled) {
+        STATE.isAutoTour = enabled;
+        STATE.tourTime = 0;
+        cameraTourBtn.classList.toggle('active', enabled);
+        cameraTourBtn.textContent = I18N[STATE.lang][enabled ? 'cameraStop' : 'cameraStart'];
+        // Поки камера рухається автоматично, ручне керування вимкнено.
+        controls.enabled = !enabled && !STATE.isRecording;
+      }
+      cameraTourBtn.addEventListener('click', () => setCameraTour(!STATE.isAutoTour));
+
+      // Запис відеофайлу з полотна + круговий обліт камери
+      let mediaRecorder = null;
+      let recordedChunks = [];
+      const recordBtn = document.getElementById('btn-record');
+
+      function pickMimeType() {
+        const candidates = [
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm',
+          'video/mp4'
+        ];
+        return candidates.find(type => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) || '';
+      }
+
+      function startVideoRecording() {
+        if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+          alert('Запис відео (captureStream / MediaRecorder) не підтримується цим браузером.');
+          return;
+        }
+        const stream = renderer.domElement.captureStream(30);
+        const mimeType = pickMimeType();
+        recordedChunks = [];
+
+        try {
+          mediaRecorder = mimeType
+            ? new MediaRecorder(stream, { mimeType })
+            : new MediaRecorder(stream);
+        } catch (err) {
+          mediaRecorder = new MediaRecorder(stream);
+        }
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            recordedChunks.push(event.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          const finalMime = mediaRecorder.mimeType || mimeType || 'video/webm';
+          const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(recordedChunks, { type: finalMime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+          a.href = url;
+          a.download = `bell-schrodinger-3d-${stamp}.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        };
+
+        mediaRecorder.start(200);
+        STATE.isRecording = true;
+        STATE.tourTime = 0;
+        controls.enabled = false;
+        recordBtn.classList.add('recording');
+        document.getElementById('record-btn-label').textContent = I18N[STATE.lang].recordStop;
+      }
+
+      function stopVideoRecording() {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+        STATE.isRecording = false;
+        controls.enabled = !STATE.isAutoTour;
+        recordBtn.classList.remove('recording');
+        document.getElementById('record-btn-label').textContent = I18N[STATE.lang].recordStart;
+      }
+
+      recordBtn.addEventListener('click', () => {
+        if (!STATE.isRecording) {
+          startVideoRecording();
+        } else {
+          stopVideoRecording();
+        }
+      });
+
+      // Кінематографічний маршрут: загальний план, плавні обльоти,
+      // великі плани обох дослідників і центрального джерела ЕПР.
+      // Цикл призначений для автономної демонстрації та запису відео.
+      const tourWaypoints = [
+        // Загальний установчий план
+        { pos: new THREE.Vector3(0, 8.8, 22.5), target: new THREE.Vector3(0, 1.4, 0), duration: 7 },
+        // Низький плавний обліт від джерела до Аліси
+        { pos: new THREE.Vector3(-5.5, 4.8, 13.5), target: new THREE.Vector3(-1.5, 1.8, 0), duration: 6 },
+        // Великий план дослідника A
+        { pos: new THREE.Vector3(-11.8, 3.4, 6.0), target: new THREE.Vector3(-9.5, 2.0, 0), duration: 6 },
+        // Діагональний прохід через центральне джерело
+        { pos: new THREE.Vector3(-3.2, 5.2, 7.5), target: new THREE.Vector3(0, 2.0, 0), duration: 6 },
+        // Детальний план джерела
+        { pos: new THREE.Vector3(2.8, 3.5, 6.2), target: new THREE.Vector3(0, 2.0, 0), duration: 5 },
+        // Обліт до правого боку
+        { pos: new THREE.Vector3(6.2, 5.0, 12.5), target: new THREE.Vector3(2.5, 1.8, 0), duration: 6 },
+        // Великий план дослідника B
+        { pos: new THREE.Vector3(11.8, 3.4, 6.0), target: new THREE.Vector3(9.5, 2.0, 0), duration: 6 },
+        // Повернення до загального плану з протилежного ракурсу
+        { pos: new THREE.Vector3(0, 10.5, -18.5), target: new THREE.Vector3(0, 1.5, 0), duration: 8 }
+      ];
+
+      function updateCameraTour(rawDt) {
+        STATE.tourTime += rawDt;
+        const totalCycle = tourWaypoints.reduce((sum, wp) => sum + wp.duration, 0);
+        let t = STATE.tourTime % totalCycle;
+        let idx = 0;
+        while (idx < tourWaypoints.length - 1 && t >= tourWaypoints[idx].duration) {
+          t -= tourWaypoints[idx].duration;
+          idx++;
+        }
+        const nextIdx = (idx + 1) % tourWaypoints.length;
+        const wpA = tourWaypoints[idx];
+        const wpB = tourWaypoints[nextIdx];
+        const localT = t / wpA.duration;
+        // Плавне прискорення та уповільнення з короткою паузою біля кожного виразного плану.
+        const eased = localT < 0.5
+          ? 4 * localT * localT * localT
+          : 1 - Math.pow(-2 * localT + 2, 3) / 2;
+
+        const desiredPos = new THREE.Vector3().lerpVectors(wpA.pos, wpB.pos, eased);
+        const desiredTarget = new THREE.Vector3().lerpVectors(wpA.target, wpB.target, eased);
+        const follow = 1 - Math.exp(-rawDt * 1.35);
+        camera.position.lerp(desiredPos, follow);
+        controls.target.lerp(desiredTarget, follow);
+      }
+
+      /* =======================================================================
+         8. ГОЛОВНИЙ ЦИКЛ АНІМАЦІЇ
+         ======================================================================= */
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const rawDt = Math.min(clock.getDelta(), 0.05);
+        const dt = rawDt * STATE.speed;
+        const elapsed = clock.getElapsedTime();
+
+        // Обертання кристала джерела ЕПР
+        crystal.rotation.y = elapsed * 1.4;
+        crystal.rotation.x = Math.sin(elapsed * 1.1) * 0.3;
+        ring1.rotation.z = elapsed * 0.9;
+        ring2.rotation.y = -elapsed * 1.1;
+
+        // Створення нових пар коробок
+        spawnTimer += dt;
+        if (spawnTimer >= 1.15) {
+          spawnTimer = 0;
+          spawnPair();
+        }
+
+        // Рух пар повітряним конвеєром і відкривання на столах
+        for (let i = activePairs.length - 1; i >= 0; i--) {
+          const p = activePairs[i];
+          p.progress += dt * 0.65;
+
+          const xDist = Math.min(1, p.progress) * 8.9 + 0.6;
+          const hoverY = 1.4 + Math.sin(elapsed * 5 + i) * 0.06;
+
+          p.boxA.root.position.set(-xDist, hoverY, 0);
+          p.boxB.root.position.set(xDist, hoverY, 0);
+
+          if (!p.measured) {
+            // Оновлюємо нитку заплутаності між коробками, що рухаються
+            const pos = p.linkLine.geometry.attributes.position;
+            pos.setXYZ(0, -xDist, hoverY + 0.45, 0);
+            pos.setXYZ(1, xDist, hoverY + 0.45, 0);
+            pos.needsUpdate = true;
+
+            // Момент одночасного вимірювання на столах Аліси та Боба
+            if (p.progress >= 1.0) {
+              p.measured = true;
+              scene.remove(p.linkLine); // Колапс заплутаності
+              p.boxA.catGroup.visible = true;
+              p.boxB.catGroup.visible = true;
+
+              // Візуалізація результату: +1 (яскравий смарагдовий), -1 (фіолетово-червоний, сонний)
+              const setCatVisual = (box, res) => {
+                if (res > 0) {
+                  box.catMat.color.setHex(0x34d399);
+                  box.catMat.emissive.setHex(0x10b981);
+                  box.edges.material.color.setHex(0x34d399);
+                } else {
+                  box.catMat.color.setHex(0xf43f5e);
+                  box.catMat.emissive.setHex(0x9f1239);
+                  box.edges.material.color.setHex(0xf43f5e);
+                  box.catGroup.rotation.z = 0.45; // Нахил голови для сонного/ослабленого стану
+                }
+              };
+              setCatVisual(p.boxA, p.resA);
+              setCatVisual(p.boxB, p.resB);
+
+              recordMeasurement(p);
+            }
+          } else {
+            // Плавне відкривання кришок коробок і поява кота
+            const openPhase = Math.min(1, (p.progress - 1.0) * 4);
+            p.boxA.lidPivot.rotation.x = -openPhase * 1.9;
+            p.boxB.lidPivot.rotation.x = -openPhase * 1.9;
+            p.boxA.catGroup.position.y = 0.55 + openPhase * 0.45;
+            p.boxB.catGroup.position.y = 0.55 + openPhase * 0.45;
+          }
+
+          // Видалення старих коробок після демонстрації результату
+          if (p.progress >= 1.85) {
+            scene.remove(p.boxA.root);
+            scene.remove(p.boxB.root);
+            activePairs.splice(i, 1);
+          }
+        }
+
+        if (STATE.isRecording || STATE.isAutoTour) {
+          updateCameraTour(rawDt);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+    });
+  </script>
+</body>
+</html>
